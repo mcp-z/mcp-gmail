@@ -7,7 +7,7 @@ const { AuthRequiredBranchSchema } = schemas;
 
 import { createFieldsSchema, filterFields, ProtocolError, ProtocolErrorCode, parseFields, type ToolModule } from '@mcp-z/server';
 import { z } from 'zod';
-import { extractBodyFromPayload, extractEmails, extractFrom } from '../../email/parsing/message-extraction.ts';
+import { extractAttachmentsFromPayload, extractBodyFromPayload, extractEmails, extractFrom } from '../../email/parsing/message-extraction.ts';
 import { toIsoUtc } from '../../lib/date-conversion.ts';
 import { googleAuth } from '../../lib/google-auth.ts';
 
@@ -82,6 +82,7 @@ async function handler({ id, fields, contentType, excludeThreadHistory }: Input,
     const bccStr = extractEmails(headersMap.Bcc).join(', ');
     const messagePayload = fullData?.payload;
     const bodyContent = messagePayload ? extractBodyFromPayload(messagePayload, { contentType, excludeThreadHistory }) : '';
+    const attachments = extractAttachmentsFromPayload(messagePayload);
     const payload: Partial<EmailDetail> = {
       id: fullData.id ?? undefined,
       threadId: fullData.threadId ?? undefined,
@@ -95,6 +96,9 @@ async function handler({ id, fields, contentType, excludeThreadHistory }: Input,
       snippet: fullData.snippet ?? undefined,
       body: bodyContent,
       bodyContentType: contentType,
+      hasAttachments: attachments.length > 0,
+      attachmentCount: attachments.length,
+      attachments,
     };
 
     // Filter based on requested fields

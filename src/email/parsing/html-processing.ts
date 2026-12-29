@@ -8,39 +8,60 @@ export interface BodyExtractionOptions {
   excludeThreadHistory?: boolean;
 }
 
-export function extractBodyFromPayload(payload: gmail_v1.Schema$MessagePart, options: BodyExtractionOptions = {}): string {
+export interface AttachmentInfo {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size?: number;
+}
+
+type Part = gmail_v1.Schema$MessagePart;
+
+const decode = (data: string): string => Buffer.from(data, 'base64').toString('utf-8');
+
+// Depth-first search so text nested under multipart/mixed > multipart/alternative is found.
+// Parts that carry a filename are attachments, never the body.
+function findPart(part: Part, mimeType: string): Part | undefined {
+  if (!part.filename && part.mimeType === mimeType && part.body?.data) return part;
+  for (const child of part.parts ?? []) {
+    const found = findPart(child, mimeType);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export function extractBodyFromPayload(payload: Part, options: BodyExtractionOptions = {}): string {
   const { contentType = 'text', excludeThreadHistory = false } = options;
   if (!payload) return '';
 
-  // If there's a direct body with data
-  if (payload.body?.data) {
-    return Buffer.from(payload.body.data, 'base64').toString('utf-8');
+  // A non-multipart message keeps its body on the payload itself
+  if (payload.body?.data) return decode(payload.body.data);
+
+  const plain = findPart(payload, 'text/plain');
+  const htmlPart = findPart(payload, 'text/html');
+
+  // text wants text/plain with html as fallback; html wants text/html with plain as fallback
+  if (contentType === 'text' && plain?.body?.data) return decode(plain.body.data);
+  if (htmlPart?.body?.data) {
+    let html = decode(htmlPart.body.data);
+    if (excludeThreadHistory) html = extractCurrentMessageFromHtml(html);
+    return contentType === 'html' ? html : stripHtml(html);
   }
-
-  // If there are parts, look for text/plain or text/html
-  if (payload.parts && Array.isArray(payload.parts)) {
-    for (const part of payload.parts) {
-      if (part.mimeType === 'text/plain' && part.body?.data) {
-        return Buffer.from(part.body.data, 'base64').toString('utf-8');
-      }
-      if (part.mimeType === 'text/html' && part.body?.data) {
-        let html = Buffer.from(part.body.data, 'base64').toString('utf-8');
-
-        // Remove thread history if requested
-        if (excludeThreadHistory) {
-          html = extractCurrentMessageFromHtml(html);
-        }
-
-        // Return HTML directly if requested
-        if (contentType === 'html') {
-          return html;
-        }
-
-        // Otherwise extract plain text from HTML
-        return stripHtml(html);
-      }
-    }
-  }
-
+  if (plain?.body?.data) return decode(plain.body.data);
   return '';
+}
+
+/** Lists parts that have a filename and an attachmentId (or inline data), at any depth. */
+export function extractAttachmentsFromPayload(payload: Part | undefined): AttachmentInfo[] {
+  const out: AttachmentInfo[] = [];
+  const walk = (part: Part) => {
+    if (part.filename && part.body?.attachmentId) {
+      const info: AttachmentInfo = { id: part.body.attachmentId, filename: part.filename, mimeType: part.mimeType ?? 'application/octet-stream' };
+      if (typeof part.body.size === 'number') info.size = part.body.size;
+      out.push(info);
+    }
+    for (const child of part.parts ?? []) walk(child);
+  };
+  if (payload) walk(payload);
+  return out;
 }

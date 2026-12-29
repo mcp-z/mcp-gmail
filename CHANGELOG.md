@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.6.1] - 2026-12-28
+
+### Fixed
+
+- `message-get` returns the body when the text is nested inside a multipart message; it came back empty. It also lists attachments (`id`, `filename`, `mimeType`, `size`) with `hasAttachments` and `attachmentCount`. With `contentType` set to `html` it prefers the HTML part.
+
 ## [2.6.0] - 2026-12-28
 
 ### Fixed

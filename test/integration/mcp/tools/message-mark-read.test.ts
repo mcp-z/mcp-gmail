@@ -36,7 +36,7 @@ describe('message-mark-read tool', () => {
     try {
       const sentId = await createStoredTestMessage(gmail, { labels: ['UNREAD'] });
       createdIds.push(sentId);
-      await waitForMessage(gmail, sentId, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, sentId);
 
       const beforeRead = await gmail.users.messages.get({ userId: 'me', id: sentId, format: 'minimal' });
       assert.ok(beforeRead.data.labelIds?.includes('UNREAD'), 'fixture must start unread');

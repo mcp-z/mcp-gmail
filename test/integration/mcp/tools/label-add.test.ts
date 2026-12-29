@@ -40,7 +40,7 @@ describe('label-add tool', () => {
       createdIds.push(sentId);
 
       // Wait until Gmail reports the message exists (indexed)
-      await waitForMessage(gmail, sentId, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, sentId);
 
       // Pre-create the label and wait for it to be indexed
       const labelName = `ci-label-${Date.now()}`;

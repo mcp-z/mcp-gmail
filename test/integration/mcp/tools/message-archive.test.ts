@@ -37,8 +37,8 @@ describe('gmail-message-archive', () => {
       createdIds.push(a);
       const b = await createStoredTestMessage(gmail, { subject: `ci-archive-b-${Date.now()}`, labels: ['INBOX', 'STARRED'] });
       createdIds.push(b);
-      await waitForMessage(gmail, a, { interval: 200, timeout: 8000 });
-      await waitForMessage(gmail, b, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, a);
+      await waitForMessage(gmail, b);
       const beforeA = await read(a);
       const beforeB = await read(b);
       assert.ok(beforeA.includes('INBOX') && beforeB.includes('INBOX'), 'fixtures start in the inbox');
@@ -74,7 +74,7 @@ describe('gmail-message-archive', () => {
     try {
       const id = await createStoredTestMessage(gmail, { subject: `ci-archive-twice-${Date.now()}`, labels: ['INBOX'] });
       createdIds.push(id);
-      await waitForMessage(gmail, id, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, id);
       for (let i = 0; i < 2; i++) {
         const resp = await handler({ ids: [id] }, createExtra());
         const structured = (resp.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
@@ -92,7 +92,7 @@ describe('gmail-message-archive', () => {
     try {
       const real = await createStoredTestMessage(gmail, { subject: `ci-archive-mixed-${Date.now()}`, labels: ['INBOX'] });
       createdIds.push(real);
-      await waitForMessage(gmail, real, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, real);
       const missing = `nonexistent${Date.now()}`;
 
       const resp = await handler({ ids: [real, missing] }, createExtra());

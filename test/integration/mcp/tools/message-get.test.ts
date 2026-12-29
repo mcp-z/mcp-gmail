@@ -35,7 +35,7 @@ describe('gmail-message-get tests', () => {
         body: `This is shared test message ${i + 1} for get operations`,
       });
       sharedMessages.push(messageId);
-      await waitForMessage(client, messageId, { interval: 200, timeout: 8000 });
+      await waitForMessage(client, messageId);
     }
   });
 
@@ -100,7 +100,7 @@ describe('gmail-message-get tests', () => {
       try {
         const sentId = await createStoredTestMessage(gmail, { subject: 'Test Subject', body: 'Test body content' });
         createdIds.push(sentId);
-        await waitForMessage(gmail, sentId, { interval: 200, timeout: 8000 });
+        await waitForMessage(gmail, sentId);
 
         const res = await handler({ id: sentId, fields: 'id,subject,from', contentType: 'text', excludeThreadHistory: false }, createExtra());
 
@@ -136,7 +136,7 @@ describe('gmail-message-get tests', () => {
       try {
         const sentId = await createStoredTestMessage(gmail);
         createdIds.push(sentId);
-        await waitForMessage(gmail, sentId, { interval: 200, timeout: 8000 });
+        await waitForMessage(gmail, sentId);
 
         const res = await handler({ id: sentId, fields: 'id', contentType: 'text', excludeThreadHistory: false }, createExtra());
 

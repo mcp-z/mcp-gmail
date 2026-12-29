@@ -46,7 +46,7 @@ describe('gmail-label-remove', () => {
       async message(subject: string, labels: string[]): Promise<string> {
         const id = await createStoredTestMessage(gmail, { subject, labels });
         messageIds.push(id);
-        await waitForMessage(gmail, id, { interval: 200, timeout: 8000 });
+        await waitForMessage(gmail, id);
         return id;
       },
       async cleanup(): Promise<void> {

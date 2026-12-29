@@ -39,7 +39,7 @@ describe('message-respond tool', () => {
     try {
       const sentId = await createTestMessage(gmail);
       createdIds.push(sentId);
-      await waitForMessage(gmail, sentId, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, sentId);
 
       const respResult = (await handler({ id: sentId, body: 'reply from test', contentType: 'text' }, createExtra())) as { content?: unknown[] };
       assert.ok(respResult && respResult.content, 'respond did not return content');

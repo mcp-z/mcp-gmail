@@ -45,7 +45,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         body: `This is shared test message ${i + 1} for reducing API calls`,
       });
       sharedMessages.push(messageId);
-      await waitForMessage(client, messageId, { interval: 200, timeout: 5000 });
+      await waitForMessage(client, messageId);
     }
   });
 
@@ -83,8 +83,8 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       subject = `Query-Format-Subject-${Date.now()}`;
       body = `Query format body ${Date.now()}`;
       messageId = await createStoredTestMessage(client, { subject, body });
-      await waitForMessage(client, messageId, { interval: 200, timeout: 10000 });
-      await waitForSearch(client, { subject }, { expectedId: messageId, timeout: 10000 });
+      await waitForMessage(client, messageId);
+      await waitForSearch(client, { subject }, { expectedId: messageId });
     });
 
     after(async () => {
@@ -408,13 +408,11 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       try {
         const sentId = await createStoredTestMessage(gmail, { subject: phrase, body: `body for ${phrase}` });
         createdIds.push(sentId);
-        await waitForMessage(gmail, sentId, { interval: 200, timeout: 10000 });
+        await waitForMessage(gmail, sentId);
         // Test that fuzzyPhrase generates correct Gmail query syntax
         // Poll the tool handler until the quoted search result appears (Gmail indexing can lag)
-        const timeoutMs = 15000;
-
         // Wait for the message to be searchable using the Gmail API
-        await waitForSearch(gmail, rawQuery, { expectedId: sentId, timeout: timeoutMs });
+        await waitForSearch(gmail, rawQuery, { expectedId: sentId });
 
         // Now verify the tool handler with fuzzyPhrase finds it
         const res = await handler({ query: { fuzzyPhrase: phrase }, pageSize: 10, fields: 'id,subject', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
@@ -714,17 +712,10 @@ describe('gmail-message-search comprehensive pagination tests', () => {
           body: testBody,
         });
         createdIds.push(sentId);
-        await waitForMessage(client, sentId, { interval: 200, timeout: 10000 });
+        await waitForMessage(client, sentId);
 
         // Wait for Gmail's search index to propagate (separate from message existence)
-        await waitForSearch(
-          client,
-          { subject: testSubject },
-          {
-            expectedId: sentId,
-            timeout: 15000,
-          }
-        );
+        await waitForSearch(client, { subject: testSubject }, { expectedId: sentId });
 
         // Test search with multiple fields
         const searchWithFields = await handler(
@@ -884,7 +875,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
 
     // Wait for all messages to exist
     for (const messageId of createdMessageIds) {
-      await waitForMessage(client, messageId, { interval: 200, timeout: 10000 });
+      await waitForMessage(client, messageId);
     }
 
     // Wait for Gmail's search index to include the messages
@@ -893,14 +884,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
       const expectedId = createdMessageIds[i];
       if (!message || !expectedId) continue;
 
-      await waitForSearch(
-        client,
-        { subject: message.subject },
-        {
-          expectedId,
-          timeout: 15000,
-        }
-      );
+      await waitForSearch(client, { subject: message.subject }, { expectedId });
     }
 
     logger.info(`Created ${createdMessageIds.length} test messages for comprehensive query testing`);

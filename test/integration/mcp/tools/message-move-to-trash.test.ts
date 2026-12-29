@@ -38,7 +38,7 @@ describe('gmail-message-move-to-trash', () => {
     try {
       const sentId = await createStoredTestMessage(gmail);
       createdIds.push(sentId);
-      await waitForMessage(gmail, sentId, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, sentId);
 
       // Test single ID in array format
       const trashResp = await handler({ ids: [sentId] }, createExtra());
@@ -84,8 +84,8 @@ describe('gmail-message-move-to-trash', () => {
       createdIds.push(sentId2);
 
       // Wait for messages to be available
-      await waitForMessage(gmail, sentId1, { interval: 200, timeout: 8000 });
-      await waitForMessage(gmail, sentId2, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, sentId1);
+      await waitForMessage(gmail, sentId2);
 
       // Test array of IDs
       const trashResp = await handler({ ids: [sentId1, sentId2] }, createExtra());
@@ -145,7 +145,7 @@ describe('gmail-message-move-to-trash', () => {
       // Create one valid message
       const validId = await createStoredTestMessage(gmail, { subject: `ci-mixed-${Date.now()}` });
       createdIds.push(validId);
-      await waitForMessage(gmail, validId, { interval: 200, timeout: 8000 });
+      await waitForMessage(gmail, validId);
 
       const nonExistentId = `non_existent_${Date.now()}`;
 

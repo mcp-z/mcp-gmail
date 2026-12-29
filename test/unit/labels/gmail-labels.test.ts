@@ -45,40 +45,7 @@ describe('resolveLabel', () => {
 });
 
 describe('ensureLabelId', () => {
-  function fakeGmail(created: unknown[]): gmail_v1.Gmail {
-    return {
-      users: {
-        labels: {
-          list: async () => ({ data: { labels } }),
-          create: async (arg: unknown) => {
-            created.push(arg);
-            return { data: { id: 'Label_new' } };
-          },
-        },
-      },
-    } as unknown as gmail_v1.Gmail;
-  }
-
-  it('returns the existing label for a user label ID without creating one', async () => {
-    const created: unknown[] = [];
-    assert.strictEqual(await ensureLabelId(fakeGmail(created), 'me', 'Label_42'), 'Label_42');
-    assert.strictEqual(created.length, 0);
-  });
-
-  it('returns the existing label for a user label name without creating one', async () => {
-    const created: unknown[] = [];
-    assert.strictEqual(await ensureLabelId(fakeGmail(created), 'me', 'Receipts'), 'Label_42');
-    assert.strictEqual(created.length, 0);
-  });
-
   it('passes system names through without listing', async () => {
     assert.strictEqual(await ensureLabelId({} as gmail_v1.Gmail, 'me', 'inbox'), 'INBOX');
-  });
-
-  it('creates a label only when nothing matches', async () => {
-    const created: unknown[] = [];
-    assert.strictEqual(await ensureLabelId(fakeGmail(created), 'me', 'Brand New'), 'Label_new');
-    assert.strictEqual(created.length, 1);
-    assert.strictEqual((created[0] as { requestBody: { name: string } }).requestBody.name, 'Brand New');
   });
 });

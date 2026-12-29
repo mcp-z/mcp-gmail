@@ -54,6 +54,9 @@ describe('gmail-message-move-to-trash', () => {
         assert.strictEqual(structured.results.length, 1, 'results length should be 1');
         assert.strictEqual(structured.results[0]?.id, sentId, 'result id should match');
         assert.strictEqual(structured.results[0]?.success, true, 'result success should be true');
+        const after = await gmail.users.messages.get({ userId: 'me', id: sentId, format: 'minimal' });
+        assert.ok(after.data.labelIds?.includes('TRASH'), 'message should be in TRASH, not deleted');
+        assert.ok(!after.data.labelIds?.includes('INBOX'), 'message should not be in INBOX');
       } else {
         assert.fail(`expected success branch but received error: ${JSON.stringify(structured)}`);
       }
@@ -97,6 +100,12 @@ describe('gmail-message-move-to-trash', () => {
         assert.strictEqual(structured.successCount, 2, 'successCount should be 2');
         assert.strictEqual(structured.failureCount, 0, 'failureCount should be 0');
         assert.strictEqual(structured.results.length, 2, 'results length should be 2');
+
+        assert.deepStrictEqual(
+          structured.results.map((r) => r.id),
+          [sentId1, sentId2],
+          'results should be in input order'
+        );
 
         // Check each result
         const result1 = structured.results.find((r: unknown) => {
@@ -170,6 +179,13 @@ describe('gmail-message-move-to-trash', () => {
         assert.ok(invalidResult, 'invalid result should exist');
         assert.strictEqual(invalidResult?.success, false, 'invalid result should fail');
         assert.ok(invalidResult?.error, 'invalid result should have error message');
+        assert.deepStrictEqual(
+          structured.results.map((r) => r.id),
+          [validId, nonExistentId],
+          'results should be in input order'
+        );
+        const after = await gmail.users.messages.get({ userId: 'me', id: validId, format: 'minimal' });
+        assert.ok(after.data.labelIds?.includes('TRASH'), 'valid message should be in TRASH');
       } else {
         assert.fail(`expected success branch but received error: ${JSON.stringify(structured)}`);
       }

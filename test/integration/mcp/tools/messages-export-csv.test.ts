@@ -5,6 +5,7 @@ import { mcp } from '@mcp-z/mcp-gmail';
 import type { EnrichedExtra } from '@mcp-z/oauth-google';
 import type { TypedToolResult } from '@mcp-z/server';
 import assert from 'assert';
+import { parse } from 'csv-parse/sync';
 import { existsSync } from 'fs';
 import { mkdir, readFile, rm } from 'fs/promises';
 import * as path from 'path';
@@ -41,11 +42,11 @@ describe('Gmail messages export CSV tool (directory creation)', () => {
   });
 
   after(async () => {
-    // Clean up entire .tmp directory after all tests
+    // Remove only this file's storage; .tmp is shared with other tests and logs
     try {
-      await rm(tmpDir, { recursive: true, force: true });
+      await rm(testStorageDir, { recursive: true, force: true });
     } catch (err) {
-      logger.warn({ err }, 'Failed to clean up .tmp directory');
+      logger.warn({ err }, 'Failed to clean up the test storage directory');
     }
   });
 
@@ -202,19 +203,19 @@ describe('Gmail messages export CSV tool (directory creation)', () => {
     // Verify CSV file structure
     const csvPath = path.join(testStorageDir, structured.filename);
     const csvContent = await readFile(csvPath, 'utf-8');
-    const lines = csvContent.split('\n').filter((line) => line.trim());
+    const rows: string[][] = parse(csvContent);
 
     // Verify header row
-    assert.ok(lines.length > 0, 'CSV should have at least header row');
-    const headerLine = lines[0];
-    assert.ok(headerLine, 'Header line should exist');
-    assert.ok(headerLine.includes('id'), 'Header should include id');
-    assert.ok(headerLine.includes('subject'), 'Header should include subject');
-    assert.ok(headerLine.includes('from'), 'Header should include from');
+    assert.ok(rows.length > 0, 'CSV should have at least header row');
+    const headerRow = rows[0];
+    assert.ok(headerRow, 'Header line should exist');
+    assert.ok(headerRow.includes('id'), 'Header should include id');
+    assert.ok(headerRow.includes('subject'), 'Header should include subject');
+    assert.ok(headerRow.includes('from'), 'Header should include from');
 
     // If messages were found, verify data rows
     if (structured.rowCount > 0) {
-      assert.ok(lines.length > 1, 'CSV should have data rows when messages found');
+      assert.ok(rows.length > 1, 'CSV should have data rows when messages found');
     }
   });
 

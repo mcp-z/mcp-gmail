@@ -3,6 +3,7 @@ import { type gmail_v1, gmail as gmailApi } from '@googleapis/gmail';
 import type { Logger } from '@mcp-z/mcp-gmail';
 import { mcp } from '@mcp-z/mcp-gmail';
 import assert from 'assert';
+import { CHUNK_SIZE } from '../../../../src/constants.ts';
 import type { Input, Output } from '../../../../src/mcp/tools/label-delete.ts';
 import { createExtra, type TypedHandler } from '../../../lib/create-extra.ts';
 import createMiddlewareContext from '../../../lib/create-middleware-context.ts';
@@ -217,6 +218,14 @@ describe('gmail-label-delete', () => {
         assert.strictEqual(structured.failureCount, 2, 'failureCount should be 2 (system + non-existent)');
         assert.strictEqual(structured.results.length, 3, 'results length should be 3');
 
+        assert.deepStrictEqual(
+          structured.results.map((r) => r.id),
+          [validLabelId, 'INBOX', nonExistentId],
+          'results should be in input order'
+        );
+        assert.strictEqual(structured.results[1]?.error, 'Cannot delete system label: INBOX (INBOX)');
+        assert.strictEqual(structured.results[2]?.error, `Label not found: ${nonExistentId}`);
+
         // Check results
         const validResult = structured.results.find((r: unknown) => {
           const result = r as { id: string };
@@ -250,6 +259,44 @@ describe('gmail-label-delete', () => {
       }
     } finally {
       // Cleanup any remaining labels
+      for (const id of createdIds) {
+        await deleteTestLabel(gmail, id, logger);
+      }
+    }
+  });
+
+  it("reports Gmail's own error when the same label id is deleted again in a later chunk", async () => {
+    const gmail = sharedGmail;
+    const createdIds: string[] = [];
+
+    try {
+      const labelId = await createTestLabel(gmail, { name: `ci-test-dup-${Date.now()}` });
+      createdIds.push(labelId);
+
+      // Labels are listed once, then ids run CHUNK_SIZE at a time: the repeat lands in the next chunk,
+      // passes the (stale) listing and is refused by Gmail itself.
+      const fillers = Array.from({ length: CHUNK_SIZE - 1 }, (_, i) => `Label_NonExistentDup${Date.now()}_${i}`);
+      const ids = [labelId, ...fillers, labelId];
+      const response = await handler({ ids }, createExtra());
+
+      const structured = (response.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
+      assert.ok(structured && structured.type === 'success', 'expected success branch');
+      assert.strictEqual(structured.totalRequested, ids.length);
+      assert.strictEqual(structured.successCount, 1);
+      assert.strictEqual(structured.failureCount, ids.length - 1);
+      assert.deepStrictEqual(
+        structured.results.map((r) => r.id),
+        ids,
+        'results should be in input order'
+      );
+      assert.deepStrictEqual(structured.results[0], { id: labelId, success: true });
+      const last = structured.results[ids.length - 1];
+      assert.strictEqual(last?.success, false);
+      assert.ok(last?.error && last.error.length > 0, 'Gmail error message reported');
+      assert.notStrictEqual(last?.error, `Label not found: ${labelId}`, 'error should come from Gmail, not the local lookup');
+      assert.ok(!(await labelExists(gmail, labelId)), 'label should be gone');
+      createdIds.length = 0;
+    } finally {
       for (const id of createdIds) {
         await deleteTestLabel(gmail, id, logger);
       }

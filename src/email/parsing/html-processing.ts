@@ -51,7 +51,7 @@ export function extractBodyFromPayload(payload: Part, options: BodyExtractionOpt
   return '';
 }
 
-/** Lists parts that have a filename and an attachmentId (or inline data), at any depth. */
+/** Lists parts that have a filename and an attachmentId, at any depth. */
 export function extractAttachmentsFromPayload(payload: Part | undefined): AttachmentInfo[] {
   const out: AttachmentInfo[] = [];
   const walk = (part: Part) => {

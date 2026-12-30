@@ -27,11 +27,14 @@ describe('ensureLabelId (real Gmail)', () => {
         const name = `ci-ensure-existing-${how}-${Date.now()}`;
         const labelId = await createTestLabel(gmail, { name });
         created.push(labelId);
-        const before = (await listLabels()).map((l) => l.id).sort();
+        const requested = how === 'ID' ? labelId : name;
+        const before = (await listLabels()).map((l) => l.id);
 
-        assert.strictEqual(await ensureLabelId(gmail, 'me', how === 'ID' ? labelId : name), labelId);
+        assert.strictEqual(await ensureLabelId(gmail, 'me', requested), labelId);
 
-        assert.deepStrictEqual((await listLabels()).map((l) => l.id).sort(), before, 'no label created');
+        // The account is shared with other runs, so only a new label carrying the requested name counts
+        const added = (await listLabels()).filter((l) => before.indexOf(l.id) < 0 && (l.name === requested || l.name === name));
+        assert.deepStrictEqual(added, [], 'no label created');
       } finally {
         for (const id of created) await deleteTestLabel(gmail, id, logger);
       }

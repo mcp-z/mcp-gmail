@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.6.4] - 2026-12-29
+
+### Fixed
+
+- A token store that fails to close is now reported with a Node process warning when no logger was passed, instead of ignored.
+
 ## [2.6.3] - 2026-12-29
 
 ### Fixed
@@ -133,6 +139,12 @@
 ### Changed
 
 - Dependency refresh; exports smoke tests added.
+
+## [1.0.5] - 2026-01-04
+
+### Changed
+
+- **Breaking:** `--storage-dir`/`STORAGE_DIR` is renamed to `--resource-store-uri`/`RESOURCE_STORE_URI` and takes a `file://` URI (a bare filesystem path is still accepted), and `STORE_URI` is renamed to `TOKEN_STORE_URI`. The old names are ignored.
 
 ## [1.0.0] - 2025-12-29
 

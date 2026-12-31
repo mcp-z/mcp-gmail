@@ -88,8 +88,29 @@ export function validateStorageConfig(config: ServerConfig, logger: Logger) {
   }
 }
 
+const LOOPBACK_HOST = /^(localhost|127(\.\d{1,3}){3}|\[?::1\]?)$/i;
+
+// Without sign-in, whoever can reach the server gets the saved account. A non-loopback address says the server is exposed, so it needs --auth=dcr.
+function requireSignInWhenExposed(config: ServerConfig): void {
+  if (config.transport.type !== 'http' || config.auth === 'dcr') return;
+  for (const [setting, value] of [
+    ['baseUrl', config.baseUrl],
+    ['redirectUri', config.redirectUri],
+  ] as const) {
+    if (!value) continue;
+    // The value is not echoed: it can hold a password.
+    let host = '';
+    try {
+      host = new URL(value).hostname;
+    } catch {}
+    if (!host) throw new Error(`Invalid ${setting}: not a URL`);
+    if (!LOOPBACK_HOST.test(host)) throw new Error(`${setting} names "${host}", which is not a loopback host (localhost, 127.0.0.0/8, ::1). Over HTTP, a server reachable from other hosts needs sign-in: use --auth=dcr.`);
+  }
+}
+
 export async function createDefaultRuntime(config: ServerConfig, overrides?: RuntimeOverrides): Promise<CommonRuntime> {
   if (config.auth === 'dcr' && config.transport.type !== 'http') throw new Error('DCR mode requires an HTTP transport');
+  requireSignInWhenExposed(config);
 
   const logger = createLogger(config);
   validateStorageConfig(config, logger);

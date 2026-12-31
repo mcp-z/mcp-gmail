@@ -122,7 +122,9 @@ Example (http) - Create .mcp.json:
 }
 ```
 
-Local (default): omit REDIRECT_URI → ephemeral loopback. Cloud: set REDIRECT_URI to your public /oauth/callback and expose the service publicly.
+Local (default): omit REDIRECT_URI → ephemeral loopback, no sign-in is asked for on localhost. Cloud: use `--auth=dcr` (see [DCR](#dcr-self-hosted)). Over HTTP without `--auth=dcr`, the server refuses to start when `--base-url`, `BASE_URL`, `--redirect-uri` or `REDIRECT_URI` names a host that is not loopback (localhost, 127.0.0.0/8, ::1). This includes service-account mode. CSV export (`messages-export-csv`) works on localhost and over stdio, and is not available with `--auth=dcr`. `--auth=dcr` turns on sign-in. It accepts Client ID Metadata Documents, which the MCP 2026-07-28 specification recommends, as well as Dynamic Client Registration (DCR), which that specification deprecates. Running a server with `--auth=dcr` on the internet is not advised yet: a coming release strengthens its sign-in.
+
+A server without sign-in gives every caller that can reach it the saved Google account. If a proxy or tunnel reaches such a server, anyone who can reach the proxy or tunnel can use the saved account, so put `--auth=dcr` on any server a proxy or tunnel can reach.
 
 Note: the `start` block is a helper in `npx @mcp-z/cli up` for starting an HTTP server from your `.mcp.json`. See [@mcp-z/cli](https://github.com/mcp-z/cli) for details.
 
@@ -187,7 +189,7 @@ In `--auth=dcr` mode, `/oauth/register` accepts anonymous registrations with no 
 npx -y @mcp-z/cli inspect --servers gmail --tools
 
 # Call a tool after authorizing Gmail
-npx -y @mcp-z/cli call-tool gmail message-search '{"query":"from:alice@example.com"}'
+npx -y @mcp-z/cli call-tool gmail message-search '{"query":{"rawGmailQuery":"from:alice@example.com"}}'
 
 # Archive messages (remove from Inbox, nothing else changes)
 npx -y @mcp-z/cli call-tool gmail message-archive '{"ids":["MESSAGE_ID"]}'

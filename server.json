@@ -63,7 +63,7 @@
         },
         {
           "name": "REDIRECT_URI",
-          "description": "OAuth redirect URI (optional, default: ephemeral loopback)",
+          "description": "OAuth redirect URI (optional, default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr.",
           "placeholder": "http://localhost:{PORT}/oauth/callback",
           "isRequired": false,
           "isSecret": false,
@@ -85,7 +85,7 @@
         },
         {
           "name": "BASE_URL",
-          "description": "Base URL for HTTP transport (used for OAuth/DCR endpoints and file links)",
+          "description": "Base URL for HTTP transport (used for OAuth/DCR endpoints and file links). Over HTTP a non-loopback address needs --auth=dcr.",
           "placeholder": "http://localhost:{PORT}",
           "isRequired": false,
           "isSecret": false
@@ -116,7 +116,7 @@
         {
           "type": "named",
           "name": "--redirect-uri",
-          "description": "OAuth redirect URI (default: ephemeral loopback)"
+          "description": "OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr."
         },
         {
           "type": "named",
@@ -131,7 +131,7 @@
         {
           "type": "named",
           "name": "--base-url",
-          "description": "Override base URL for HTTP transport (used for OAuth/DCR endpoints and file links)"
+          "description": "Override base URL for HTTP transport (used for OAuth/DCR endpoints and file links). Over HTTP a non-loopback address needs --auth=dcr."
         },
         {
           "type": "named",
@@ -199,7 +199,7 @@
         },
         {
           "name": "REDIRECT_URI",
-          "description": "OAuth redirect URI (optional, default: ephemeral loopback)",
+          "description": "OAuth redirect URI (optional, default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr.",
           "placeholder": "http://localhost:{PORT}/oauth/callback",
           "isRequired": false,
           "isSecret": false,
@@ -229,7 +229,7 @@
         },
         {
           "name": "BASE_URL",
-          "description": "Base URL for HTTP transport (used for OAuth/DCR endpoints and file links)",
+          "description": "Base URL for HTTP transport (used for OAuth/DCR endpoints and file links). Over HTTP a non-loopback address needs --auth=dcr.",
           "placeholder": "http://localhost:{PORT}",
           "isRequired": false,
           "isSecret": false
@@ -266,7 +266,7 @@
         {
           "type": "named",
           "name": "--redirect-uri",
-          "description": "OAuth redirect URI (default: ephemeral loopback)"
+          "description": "OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr."
         },
         {
           "type": "named",
@@ -286,7 +286,7 @@
         {
           "type": "named",
           "name": "--base-url",
-          "description": "Override base URL for HTTP transport (used for OAuth/DCR endpoints and file links)"
+          "description": "Override base URL for HTTP transport (used for OAuth/DCR endpoints and file links). Over HTTP a non-loopback address needs --auth=dcr."
         },
         {
           "type": "named",

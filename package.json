@@ -72,10 +72,10 @@
   "dependencies": {
     "@googleapis/gmail": "^22.0.0",
     "@keyv/serialize": "^1.1.1",
-    "@mcp-z/email": "^1.1.5",
+    "@mcp-z/email": "^1.1.9",
     "@mcp-z/oauth": "^2.4.0",
     "@mcp-z/oauth-google": "^2.6.0",
-    "@mcp-z/server": "^2.4.0",
+    "@mcp-z/server": "^2.5.0",
     "cors": "^2.0.0",
     "csv-stringify": "^6.0.0",
     "express": "^5.0.0",

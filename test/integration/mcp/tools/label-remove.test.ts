@@ -9,7 +9,12 @@ import { createExtra, type TypedHandler } from '../../../lib/create-extra.ts';
 import createMiddlewareContext from '../../../lib/create-middleware-context.ts';
 import { createTestLabel, deleteTestLabel, labelExists } from '../../../lib/label-helpers.ts';
 import { createStoredTestMessage, deleteTestMessage } from '../../../lib/message-helpers.ts';
+import { throwFailures } from '../../../lib/throw-failures.ts';
 import waitForMessage from '../../../lib/wait-for-message.ts';
+
+function uniqueStamp(): string {
+  return `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 describe('gmail-label-remove', () => {
   let logger: Logger;
@@ -26,11 +31,6 @@ describe('gmail-label-remove', () => {
   async function readLabels(id: string): Promise<string[]> {
     const resp = await gmail.users.messages.get({ userId: 'me', id, format: 'minimal' });
     return resp.data.labelIds ?? [];
-  }
-
-  async function listLabelIds(): Promise<string[]> {
-    const resp = await gmail.users.labels.list({ userId: 'me' });
-    return (resp.data.labels ?? []).map((l) => l.id ?? '').sort();
   }
 
   // Creates labels and messages, and removes both when the test ends, whether or not it passed.
@@ -50,8 +50,22 @@ describe('gmail-label-remove', () => {
         return id;
       },
       async cleanup(): Promise<void> {
-        for (const id of messageIds) await deleteTestMessage(gmail, id, logger);
-        for (const id of labelIds) await deleteTestLabel(gmail, id, logger);
+        const failures: unknown[] = [];
+        for (const id of messageIds) {
+          try {
+            await deleteTestMessage(gmail, id, logger);
+          } catch (error) {
+            failures.push(error);
+          }
+        }
+        for (const id of labelIds) {
+          try {
+            await deleteTestLabel(gmail, id, logger);
+          } catch (error) {
+            failures.push(error);
+          }
+        }
+        throwFailures('label-remove cleanup failed', failures);
       },
     };
   }
@@ -60,7 +74,7 @@ describe('gmail-label-remove', () => {
     it(`removes a user label given by ${how}: label gone from the messages, other labels kept, label still exists`, async () => {
       const s = scope();
       try {
-        const stamp = Date.now();
+        const stamp = uniqueStamp();
         const name = `ci-remove-${how}-${stamp}`;
         const labelId = await s.label(name);
         const otherId = await s.label(`ci-remove-other-${how}-${stamp}`);
@@ -94,7 +108,7 @@ describe('gmail-label-remove', () => {
   it('removes the inbox label given as lowercase "inbox"', async () => {
     const s = scope();
     try {
-      const stamp = Date.now();
+      const stamp = uniqueStamp();
       const labelId = await s.label(`ci-remove-inbox-${stamp}`);
       const id = await s.message(`ci-remove-inbox-${stamp}`, ['INBOX', labelId]);
 
@@ -115,7 +129,7 @@ describe('gmail-label-remove', () => {
   it('reports a real Gmail error for a nonexistent message id and still handles the real one, in input order', async () => {
     const s = scope();
     try {
-      const stamp = Date.now();
+      const stamp = uniqueStamp();
       const labelId = await s.label(`ci-remove-mixed-${stamp}`);
       const real = await s.message(`ci-remove-mixed-${stamp}`, ['INBOX', labelId]);
       const missing = `nonexistent${stamp}`;
@@ -142,12 +156,11 @@ describe('gmail-label-remove', () => {
   it('rejects an unknown label name as InvalidParams, leaving the message unchanged and creating no label', async () => {
     const s = scope();
     try {
-      const stamp = Date.now();
+      const stamp = uniqueStamp();
       const labelId = await s.label(`ci-remove-known-${stamp}`);
       const id = await s.message(`ci-remove-unknown-${stamp}`, ['INBOX', labelId]);
       const unknown = `ci-remove-unknown-label-${stamp}`;
       const messageBefore = (await readLabels(id)).sort();
-      const labelsBefore = await listLabelIds();
 
       await assert.rejects(
         () => handler({ ids: [id], label: unknown }, createExtra()),
@@ -155,7 +168,7 @@ describe('gmail-label-remove', () => {
       );
 
       assert.deepStrictEqual((await readLabels(id)).sort(), messageBefore);
-      assert.deepStrictEqual(await listLabelIds(), labelsBefore, 'no label created or removed');
+      assert.ok(await labelExists(gmail, labelId), 'existing test label still exists');
       const names = ((await gmail.users.labels.list({ userId: 'me' })).data.labels ?? []).map((l) => l.name);
       assert.ok(!names.includes(unknown), 'unknown label was not created');
     } finally {

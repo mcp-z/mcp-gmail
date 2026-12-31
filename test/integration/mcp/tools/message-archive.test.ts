@@ -8,6 +8,7 @@ import { createExtra, type TypedHandler } from '../../../lib/create-extra.ts';
 import createMiddlewareContext from '../../../lib/create-middleware-context.ts';
 import { createTestLabel, deleteTestLabel } from '../../../lib/label-helpers.ts';
 import { createStoredTestMessage, deleteTestMessage } from '../../../lib/message-helpers.ts';
+import { throwFailures } from '../../../lib/throw-failures.ts';
 import waitForMessage from '../../../lib/wait-for-message.ts';
 
 describe('gmail-message-archive', () => {
@@ -64,8 +65,22 @@ describe('gmail-message-archive', () => {
       }
       assert.ok(afterA.includes(labelId) && afterA.includes('UNREAD'), 'other labels and unread state kept');
     } finally {
-      for (const id of createdIds) await deleteTestMessage(gmail, id, logger);
-      for (const id of labelIds) await deleteTestLabel(gmail, id, logger);
+      const failures: unknown[] = [];
+      for (const id of createdIds) {
+        try {
+          await deleteTestMessage(gmail, id, logger);
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      for (const id of labelIds) {
+        try {
+          await deleteTestLabel(gmail, id, logger);
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      throwFailures('message-archive cleanup failed', failures);
     }
   });
 

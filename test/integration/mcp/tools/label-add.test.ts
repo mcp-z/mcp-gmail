@@ -9,6 +9,7 @@ import { createExtra, type TypedHandler } from '../../../lib/create-extra.ts';
 import createMiddlewareContext from '../../../lib/create-middleware-context.ts';
 import { deleteTestLabel } from '../../../lib/label-helpers.ts';
 import { createStoredTestMessage, deleteTestMessage } from '../../../lib/message-helpers.ts';
+import { throwFailures } from '../../../lib/throw-failures.ts';
 import waitForLabel from '../../../lib/wait-for-label.ts';
 import waitForMessage from '../../../lib/wait-for-message.ts';
 
@@ -85,19 +86,22 @@ describe('label-add tool', () => {
         assert.fail(`expected success branch but received error: ${JSON.stringify(structured)}`);
       }
     } finally {
-      // Per-test close: delete created messages using helper (logs failures but doesn't throw)
-      if (createdIds.length > 0) {
-        for (const id of createdIds) {
+      const failures: unknown[] = [];
+      for (const id of createdIds) {
+        try {
           await deleteTestMessage(gmail, id, logger);
+        } catch (error) {
+          failures.push(error);
         }
       }
-
-      // Per-test close: delete created labels using helper (logs failures but doesn't throw)
-      if (createdLabelIds.length > 0) {
-        for (const labelId of createdLabelIds) {
+      for (const labelId of createdLabelIds) {
+        try {
           await deleteTestLabel(gmail, labelId, logger);
+        } catch (error) {
+          failures.push(error);
         }
       }
+      throwFailures('label-add cleanup failed', failures);
     }
   });
 });

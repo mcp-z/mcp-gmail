@@ -50,6 +50,31 @@ interface AddressToken {
   email: string;
 }
 
+/**
+ * Parses `"Name" <address>` (quotes optional) or a comma-free string in linear time.
+ */
+export function parseAddressToken(part: string): AddressToken | undefined {
+  const last = part.length - 1;
+  if (last >= 0 && part.charCodeAt(last) === 62) {
+    // The address runs from the last " <" after the previous ">" to the final ">", and the name before it holds no quote except the first and last character.
+    const previousGt = part.lastIndexOf('>', last - 1);
+    const quotesBefore = new Int32Array(part.length + 1);
+    for (let i = 0; i < part.length; i++) quotesBefore[i + 1] = quotesBefore[i] + (part.charCodeAt(i) === 34 ? 1 : 0);
+    for (let lt = last - 2; lt > previousGt && lt >= 1; lt--) {
+      if (part.charCodeAt(lt) !== 60 || part.charCodeAt(lt - 1) !== 32) continue;
+      const end = lt - 1;
+      const leading = end >= 1 && part.charCodeAt(0) === 34;
+      const closing = end >= 2 && part.charCodeAt(end - 1) === 34;
+      const extra = quotesBefore[end] - (leading ? 1 : 0) - (closing ? 1 : 0);
+      if (extra !== 0) continue;
+      const name = part.slice(leading ? 1 : 0, closing ? end - 1 : end);
+      return { name: name || undefined, email: part.slice(lt + 1, last) };
+    }
+  }
+  if (part.length > 0 && !part.includes(',')) return { email: part };
+  return undefined;
+}
+
 function parseEmailHeader(headerValue: string): AddressToken[] {
   if (!headerValue) return [];
 
@@ -74,13 +99,8 @@ function parseEmailHeader(headerValue: string): AddressToken[] {
 
   return parts
     .map((part): AddressToken => {
-      const match = part.match(/^(?:"?([^"]*)"? <([^>]+)>|([^,]+))$/);
-      if (match) {
-        if (match[2]) {
-          return { name: match[1] || undefined, email: match[2] };
-        }
-        return { email: match[3] || '' };
-      }
+      const token = parseAddressToken(part);
+      if (token) return token;
       return { email: part.trim() };
     })
     .filter((token) => !!token.email); // Type guard to ensure email is always present

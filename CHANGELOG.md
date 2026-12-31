@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.7.0] - 2026-12-31
+
+### Fixed
+
+- **Security:** `extractEmails`, `extractFrom`, and `parseAddressToken` now run in linear time on crafted address headers, preventing a long malformed header from holding the server.
+- **Security:** a caller could stop the server with an export filename too long for the file system (`messages-export-csv`): the failed file open was an unhandled error. Now the call fails with `Error exporting messages to CSV: ENAMETOOLONG` (over HTTP any file system or path-validation error reports its code only, including `ERR_INVALID_ARG_VALUE` for NUL bytes, without the store path) and the server keeps running. A query that fails during an export now closes the file and removes the partial file.
+- **Security:** with `@mcp-z/server` before 2.5.0, a `filename` given to `messages-export-csv` that contained enough `../` segments (for example `x/../../escape.csv`) wrote the export outside the file store, and a name containing `#`, `?` or `%` produced a link that did not download. `@mcp-z/server` 2.5.0 is now required (`^2.5.0`). Directory parts are dropped from `filename`, so `x/../../escape.csv` is stored as `<id>~escape.csv` inside the store.
+
+### Changed
+
+- Running a server with `--auth=dcr` on the internet is not advised yet: a coming release strengthens its sign-in.
+- Over HTTP, a server given a non-loopback address (not localhost, 127.0.0.0/8 or ::1) by `--base-url`, `BASE_URL`, `--redirect-uri` or `REDIRECT_URI` no longer starts without `--auth=dcr`; the error says to use `--auth=dcr`. `messages-export-csv` is not available with `--auth=dcr`, so CSV export links can no longer be served from such an address. CSV export on localhost and over stdio is unchanged.
+
 ## [2.6.4] - 2026-12-29
 
 ### Fixed

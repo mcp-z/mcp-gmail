@@ -5,6 +5,11 @@ import assert from 'assert';
 import { ensureLabelId } from '../../../src/labels/gmail-labels.ts';
 import createMiddlewareContext from '../../lib/create-middleware-context.ts';
 import { createTestLabel, deleteTestLabel } from '../../lib/label-helpers.ts';
+import { throwFailures } from '../../lib/throw-failures.ts';
+
+function uniqueStamp(): string {
+  return `${Date.now()}-${process.pid}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 describe('ensureLabelId (real Gmail)', () => {
   let logger: Logger;
@@ -20,11 +25,23 @@ describe('ensureLabelId (real Gmail)', () => {
     return (await gmail.users.labels.list({ userId: 'me' })).data.labels ?? [];
   }
 
+  async function deleteAllLabels(ids: string[]): Promise<void> {
+    const failures: unknown[] = [];
+    for (const id of ids) {
+      try {
+        await deleteTestLabel(gmail, id, logger);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    throwFailures('gmail-labels cleanup failed', failures);
+  }
+
   for (const how of ['ID', 'name'] as const) {
     it(`returns the existing user label given by ${how} without creating one`, async () => {
       const created: string[] = [];
       try {
-        const name = `ci-ensure-existing-${how}-${Date.now()}`;
+        const name = `ci-ensure-existing-${how}-${uniqueStamp()}`;
         const labelId = await createTestLabel(gmail, { name });
         created.push(labelId);
         const requested = how === 'ID' ? labelId : name;
@@ -36,7 +53,7 @@ describe('ensureLabelId (real Gmail)', () => {
         const added = (await listLabels()).filter((l) => before.indexOf(l.id) < 0 && (l.name === requested || l.name === name));
         assert.deepStrictEqual(added, [], 'no label created');
       } finally {
-        for (const id of created) await deleteTestLabel(gmail, id, logger);
+        await deleteAllLabels(created);
       }
     });
   }
@@ -44,22 +61,21 @@ describe('ensureLabelId (real Gmail)', () => {
   it('creates exactly one label when nothing matches', async () => {
     const created: string[] = [];
     try {
-      const name = `ci-ensure-new-${Date.now()}`;
-      const before = await listLabels();
-      assert.ok(!before.some((l) => l.name === name));
+      const name = `ci-ensure-new-${uniqueStamp()}`;
+      const before = (await listLabels()).filter((l) => l.name === name);
+      assert.deepStrictEqual(before, []);
 
       const id = await ensureLabelId(gmail, 'me', name);
       created.push(id);
 
-      const after = await listLabels();
-      assert.strictEqual(after.length, before.length + 1);
-      const added = after.filter((l) => !before.some((b) => b.id === l.id));
+      // The account is shared with other runs, so count only labels carrying this test's own name
+      const matching = (await listLabels()).filter((l) => l.name === name);
       assert.deepStrictEqual(
-        added.map((l) => ({ id: l.id, name: l.name })),
+        matching.map((l) => ({ id: l.id, name: l.name })),
         [{ id, name }]
       );
     } finally {
-      for (const id of created) await deleteTestLabel(gmail, id, logger);
+      await deleteAllLabels(created);
     }
   });
 });

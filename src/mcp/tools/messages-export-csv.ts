@@ -8,8 +8,7 @@ const { AuthRequiredBranchSchema } = schemas;
 import { getFileUri, ProtocolError, ProtocolErrorCode, reserveFile, type ToolModule } from '@mcp-z/server';
 
 import { stringify } from 'csv-stringify/sync';
-import { createWriteStream } from 'fs';
-import { unlink } from 'fs/promises';
+import { type FileHandle, open, unlink } from 'fs/promises';
 import { z } from 'zod';
 import { DEFAULT_PAGE_SIZE } from '../../constants.ts';
 import { extractBodyFromPayload } from '../../email/parsing/html-processing.ts';
@@ -93,6 +92,8 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
 
   logger.info('gmail.messages.export-csv starting streaming export', { path: fullPath, maxItems });
 
+  let handle: FileHandle | undefined;
+
   try {
     const parsedQuery = parseGmailQueryParameter(query);
 
@@ -108,10 +109,10 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
     // Create CSV headers (all email fields)
     const csvHeaders = ['id', 'threadId', 'from', 'to', 'cc', 'bcc', 'subject', 'date', 'snippet', 'body', 'provider', 'labels'];
 
-    // Create write stream and write headers immediately
-    const writeStream = createWriteStream(fullPath, { encoding: 'utf-8' });
+    // Open the file and write headers immediately. Every write is awaited, so a failure rejects here instead of becoming an unhandled event.
+    handle = await open(fullPath, 'w');
     const headerLine = stringify([csvHeaders], { header: false, quoted: true, quote: '"', escape: '"' });
-    writeStream.write(headerLine);
+    await handle.appendFile(headerLine, 'utf-8');
 
     // Internal pagination loop - append to CSV with each batch
     // NO RETRIES: If any error occurs, fail the whole operation and clean up
@@ -184,7 +185,7 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
       // Append rows to CSV file immediately
       if (csvRows.length > 0) {
         const rowsContent = stringify(csvRows, { header: false, quoted: true, quote: '"', escape: '"' });
-        writeStream.write(rowsContent);
+        await handle.appendFile(rowsContent, 'utf-8');
       }
 
       totalRows += exec.items.length;
@@ -202,11 +203,10 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
       }
     }
 
-    // Close write stream
-    await new Promise<void>((resolve, reject) => {
-      writeStream.end(() => resolve());
-      writeStream.on('error', reject);
-    });
+    // A close failure is an export failure: the file may be incomplete.
+    const written = handle;
+    handle = undefined;
+    await written.close();
 
     const durationMs = Date.now() - started;
     const truncated = totalRows >= maxItems && Boolean(nextPageToken);
@@ -243,7 +243,12 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
       structuredContent: { result },
     };
   } catch (error) {
-    // CRITICAL: Clean up partial CSV file on error
+    // CRITICAL: close the file, then clean up the partial CSV file on error
+    try {
+      await handle?.close();
+    } catch (_closeError) {
+      logger.debug('Could not close CSV file after error', { path: fullPath });
+    }
     try {
       await unlink(fullPath);
       logger.debug('Cleaned up partial CSV file after error', { path: fullPath });
@@ -253,6 +258,12 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
 
     const message = error instanceof Error ? error.message : String(error);
     logger.error('gmail.messages.export-csv error', { error: message });
+
+    // A file system or path-validation error names the store path in its message and stack; over HTTP the caller gets the error code only.
+    const code = (error as { code?: unknown } | null)?.code;
+    if (transport.type === 'http' && typeof code === 'string' && /^E[A-Z0-9_]+$/.test(code)) {
+      throw new ProtocolError(ProtocolErrorCode.InternalError, `Error exporting messages to CSV: ${code}`);
+    }
 
     throw new ProtocolError(ProtocolErrorCode.InternalError, `Error exporting messages to CSV: ${message}`, {
       stack: error instanceof Error ? error.stack : undefined,

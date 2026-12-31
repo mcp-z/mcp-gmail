@@ -1,6 +1,6 @@
 import '../../lib/env-loader.ts';
 import assert from 'assert';
-import { filterClientSide, type GmailMessage, toRowFromGmail } from '../../../src/lib/messages-to-row.ts';
+import { filterClientSide, type GmailMessage, parseAddressToken, toRowFromGmail } from '../../../src/lib/messages-to-row.ts';
 
 // --- Date normalization + address formatting ---------------------------------
 it('toRowFromGmail: normalizes Date header to ISO8601 UTC', () => {
@@ -121,4 +121,18 @@ it('toRowFromGmail: trims when quoted block has only > prefixes (no explicit mar
   const body = row[11] ?? '';
   assert.ok(body.includes('Second line'));
   assert.ok(!/quoted 2/.test(body));
+});
+
+it('parseAddressToken: handles 1 MB hostile inputs in linear time', () => {
+  const hostile = `${' <'.repeat(500_000)}>`;
+  assert.deepStrictEqual(parseAddressToken(hostile), { name: ' <'.repeat(499_998), email: ' <' });
+
+  const hostileQuoted = `"${' <'.repeat(500_000)}>`;
+  assert.deepStrictEqual(parseAddressToken(hostileQuoted), { name: ' <'.repeat(499_998), email: ' <' });
+
+  const hostileWithAddr = `${' <'.repeat(500_000)}alice@example.com>`;
+  assert.deepStrictEqual(parseAddressToken(hostileWithAddr), {
+    name: `${' <'.repeat(499_999)}`,
+    email: 'alice@example.com',
+  });
 });

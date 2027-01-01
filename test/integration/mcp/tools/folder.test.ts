@@ -11,14 +11,15 @@ import type { Logger } from '../../../../src/types.ts';
 import { createExtra, type TypedHandler } from '../../../lib/create-extra.ts';
 import createMiddlewareContext from '../../../lib/create-middleware-context.ts';
 import { createStoredTestMessage, deleteTestMessage } from '../../../lib/message-helpers.ts';
+import { throwFailures } from '../../../lib/throw-failures.ts';
 import waitForSearch from '../../../lib/wait-for-search.ts';
 
 const resultOf = <T>(answer: CallToolResult): T => (answer.structuredContent as { result: T }).result;
 
 describe('folder option', () => {
-  const runId = `folder${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+  const runId = `ci-folder-${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
   const store = path.resolve('.tmp', `folder-${process.pid}`);
-  const labelName = `Test ${runId}`;
+  const labelName = `${runId} label`;
   const ids: Record<string, string> = {};
   let labelId: string | undefined;
   let gmail: gmail_v1.Gmail;
@@ -40,9 +41,11 @@ describe('folder option', () => {
   });
 
   after(async () => {
-    await rm(store, { recursive: true, force: true });
-    for (const id of Object.values(ids)) await deleteTestMessage(gmail, id, logger);
-    if (labelId) await gmail.users.labels.delete({ userId: 'me', id: labelId });
+    const removed = await Promise.allSettled([rm(store, { recursive: true, force: true }), ...Object.values(ids).map((id) => deleteTestMessage(gmail, id, logger)), ...(labelId ? [gmail.users.labels.delete({ userId: 'me', id: labelId })] : [])]);
+    throwFailures(
+      'folder cleanup failed',
+      removed.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []))
+    );
   });
 
   async function found(folder?: string): Promise<{ folder: string; names: string[] }> {

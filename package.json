@@ -67,6 +67,7 @@
     "test:ci:engines": "nvu engines tsds test:node --no-timeouts",
     "test:engines": "nvu engines tsds test:node --no-timeouts",
     "test:setup": "node scripts/setup-test.ts",
+    "test:stress": "node scripts/stress-export.ts",
     "version": "tsds version"
   },
   "dependencies": {

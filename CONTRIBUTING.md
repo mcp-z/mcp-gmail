@@ -38,6 +38,7 @@ tsds validate
 npm run test:setup    # Generate OAuth tokens (interactive, run once)
 npm test              # Run the test suite
 npm run test:engines  # Run the suite across every supported Node version
+npm run test:stress   # Export until Gmail's quota is used up; by hand, when the quota handling changes
 ```
 
 Specs live in `test/unit/`, mirroring `src/`. Cross-service specs live in `test/integration/`. Both run under `npm test`.

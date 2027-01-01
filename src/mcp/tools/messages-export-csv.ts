@@ -62,7 +62,7 @@ const successBranchSchema = z.object({
 const outputSchema = z.discriminatedUnion('type', [successBranchSchema, AuthRequiredBranchSchema]);
 
 const config = {
-  description: 'Export Gmail messages to CSV with streaming pagination. Exports only the inbox unless folder is set. Returns file URI. Use query-syntax prompt for query reference.',
+  description: 'Export Gmail messages to CSV with streaming pagination. Exports the inbox, which is what a request to download email means, unless the user names another folder. Returns file URI. Use query-syntax prompt for query reference.',
   inputSchema: inputSchema,
   outputSchema: z.object({
     result: outputSchema,

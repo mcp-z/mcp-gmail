@@ -13,7 +13,7 @@ export const FolderSchema = z
   .min(1)
   .default(DEFAULT_FOLDER)
   .describe(
-    'Folder to read messages from. Default: inbox, so only inbox messages are returned unless you set this. Use inbox, sent, drafts, spam, trash, all (the whole mailbox except spam and trash), or the name of a Gmail label from labels-list. The query filters within this folder. With a pageToken, pass the same folder again.'
+    'Folder to read messages from. Default: inbox. Leave it unset for a general request such as "download my email" or "all my messages": people mean their inbox. Set it only when the user names another place: sent, drafts, spam, trash, or the name of a Gmail label from labels-list. Use all (the whole mailbox except spam and trash) only when the user asks for archived mail or for mail outside the inbox. Gmail lets about 100 messages a minute be read, so a whole mailbox can take hours. The query filters within this folder. With a pageToken, pass the same folder again.'
   );
 
 export const ResultFolderSchema = z.string().describe('Folder the messages were read from');

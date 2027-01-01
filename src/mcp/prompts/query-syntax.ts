@@ -17,7 +17,7 @@ export default function createPrompt() {
 ## Folder
 \`folder\` is a separate option of message-search and messages-export-csv, next to \`query\`. The default is \`inbox\`: without it, only inbox messages are returned.
 - \`inbox\`, \`sent\`, \`drafts\`, \`spam\`, \`trash\`
-- \`all\`: the whole mailbox except spam and trash
+- \`all\`: the whole mailbox except spam and trash, only when the user asks for archived mail or for mail outside the inbox
 - The name of a Gmail label: everything with that label
 
 The query filters within the folder, so \`in:sent\` in rawGmailQuery also needs \`"folder": "sent"\`.

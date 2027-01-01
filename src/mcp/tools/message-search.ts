@@ -55,7 +55,7 @@ const successArraysBranchSchema = z.object({
 const outputSchema = z.union([successObjectsBranchSchema, successArraysBranchSchema, AuthRequiredBranchSchema]);
 
 const config = {
-  description: 'Search Gmail messages using structured query objects with flexible field selection. Searches only the inbox unless folder is set.',
+  description: 'Search Gmail messages using structured query objects with flexible field selection. Searches the inbox unless the user names another folder.',
   inputSchema: inputSchema,
   outputSchema: z.object({
     result: outputSchema,

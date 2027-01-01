@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.9.1] - 2027-01-01
+
+### Fixed
+
+- Agents chose `all` for a general request such as "download my email". The tools now tell them to use the inbox unless the user names another folder.
+
 ## [2.9.0] - 2027-01-01
 
 ### Added

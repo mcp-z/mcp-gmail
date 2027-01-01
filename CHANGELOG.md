@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.8.0] - 2026-12-31
+
+### Breaking
+
+- The built-in sign-in server is gone: `--auth=dcr`, `--dcr-mode`, `--dcr-store-uri` and `--dcr-verify-url` (`DCR_MODE`, `DCR_STORE_URI`, `DCR_VERIFY_URL`). Each now stops the server, in every auth mode, with a message pointing to `--auth=authorization-server`.
+- `--redirect-uri` and `REDIRECT_URI` now stop a server that runs over stdio, where they never had an effect.
+- For programs that import this package: `ServerConfig` is a union on `auth` and has no `dcrConfig`; `createDcrStore`, `dcrStore` and `dcrRouter` are gone.
+- Requires `@mcp-z/oauth` and `@mcp-z/oauth-google` 3.
+
+### Added
+
+- `--auth=authorization-server` (HTTP only): your own authorization server signs people in, and each person's tools run with their own Google access. Settings: `--authorization-server-url`, `--authorization-server-client-id`, `AUTHORIZATION_SERVER_CLIENT_SECRET` (environment only), and optionally `--authorization-server-audience`, `--token-exchange-url`, `--token-exchange-params` and `--token-exchange-token-field`. The README has the setup. CSV export and `/files` stay off in this mode, as they were with `--auth=dcr`.
+
 ## [2.7.0] - 2026-12-31
 
 ### Fixed

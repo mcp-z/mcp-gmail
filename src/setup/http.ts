@@ -15,8 +15,8 @@ export async function createHTTPServer(config: ServerConfig, overrides?: Runtime
 
   const tools = [...composed.tools, ...runtime.deps.oauthAdapters.accountTools];
   const filteredTools =
-    config.auth === 'dcr'
-      ? tools.filter((tool) => tool.name !== 'messages-export-csv') // No file storage in DCR (public cloud responsibility)
+    config.auth === 'authorization-server'
+      ? tools.filter((tool) => tool.name !== 'messages-export-csv') // No file storage in authorization-server mode (public cloud responsibility)
       : tools;
   const prompts = [...composed.prompts, ...runtime.deps.oauthAdapters.accountPrompts];
 
@@ -35,6 +35,10 @@ export async function createHTTPServer(config: ServerConfig, overrides?: Runtime
   const app = express();
   app.use(express.json({ limit: '10mb' }));
 
+  if (runtime.deps.oauthAdapters.start) {
+    await runtime.deps.oauthAdapters.start();
+  }
+
   // Must mount '/mcp' before any permissive app-level cors(), or that layer answers its
   // preflight first; pass baseUrl's origin/host below or a public deployment 403s itself.
   const publicUrl = config.baseUrl ? new URL(config.baseUrl) : undefined;
@@ -48,22 +52,23 @@ export async function createHTTPServer(config: ServerConfig, overrides?: Runtime
     bearerAuth: runtime.deps.oauthAdapters.bearerAuth,
   });
 
-  // The loopback OAuth callback, the file-export download, and the DCR discovery/
-  // registration endpoints are all meant to be reached from a browser on another
+  // The loopback OAuth callback, the file-export download, and the protected resource
+  // metadata endpoints are all meant to be reached from a browser on another
   // origin. Keep cors() for them, scoped to their own routes - never in front of '/mcp'.
   if (runtime.deps.oauthAdapters.loopbackRouter) {
     app.use('/', cors(), runtime.deps.oauthAdapters.loopbackRouter);
     logger.info('Mounted loopback OAuth callback router');
   }
 
-  if (config.auth !== 'dcr') {
+  if (config.auth !== 'authorization-server') {
     const fileRouter = createFileServingRouter({ resourceStoreUri: config.resourceStoreUri }, { contentType: 'text/csv', contentDisposition: 'attachment' });
     app.use('/files', cors(), fileRouter);
   }
 
-  if (runtime.deps.oauthAdapters.dcrRouter) {
-    app.use('/', cors(), runtime.deps.oauthAdapters.dcrRouter);
-    logger.info('Mounted DCR router with OAuth endpoints');
+  if (runtime.deps.oauthAdapters.protectedResourceMetadata) {
+    const { paths, document } = runtime.deps.oauthAdapters.protectedResourceMetadata;
+    for (const metadataPath of paths) app.get(metadataPath, cors(), (_req, res) => void res.json(document));
+    logger.info('Mounted OAuth protected resource metadata endpoints', { paths });
   }
 
   logger.info('http transport ready');

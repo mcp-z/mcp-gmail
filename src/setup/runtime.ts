@@ -29,12 +29,6 @@ export async function createTokenStore(baseDir: string, logger?: Logger) {
   return createStore<CachedToken>(tokenStoreUri, logger);
 }
 
-export async function createDcrStore(baseDir: string, required: boolean, logger?: Logger, storeUri?: string) {
-  if (!required) return undefined;
-  const dcrStoreUri = storeUri || process.env.DCR_STORE_URI || sharedFileUri(path.join(baseDir, 'dcr.json'));
-  return createStore<unknown>(dcrStoreUri, logger);
-}
-
 export function createAuthLayer(authMiddleware: OAuthAdapters['middleware']): MiddlewareLayer {
   return {
     withTool: authMiddleware.withToolAuth,
@@ -74,9 +68,9 @@ export function createStorageLayer(storageContext: StorageContext): MiddlewareLa
 }
 
 export function validateStorageConfig(config: ServerConfig, logger: Logger) {
-  if (config.auth === 'dcr') {
+  if (config.auth === 'authorization-server') {
     if (config.resourceStoreUri) {
-      logger.warn('DCR mode does not support file storage; resourceStoreUri will be ignored.');
+      logger.warn('authorization-server mode does not support file storage; resourceStoreUri will be ignored.');
     }
     return;
   }
@@ -90,9 +84,9 @@ export function validateStorageConfig(config: ServerConfig, logger: Logger) {
 
 const LOOPBACK_HOST = /^(localhost|127(\.\d{1,3}){3}|\[?::1\]?)$/i;
 
-// Without sign-in, whoever can reach the server gets the saved account. A non-loopback address says the server is exposed, so it needs --auth=dcr.
+// Without sign-in, whoever can reach the server gets the saved account. A non-loopback address says the server is exposed, so it needs --auth=authorization-server.
 function requireSignInWhenExposed(config: ServerConfig): void {
-  if (config.transport.type !== 'http' || config.auth === 'dcr') return;
+  if (config.transport.type !== 'http' || config.auth === 'authorization-server') return;
   for (const [setting, value] of [
     ['baseUrl', config.baseUrl],
     ['redirectUri', config.redirectUri],
@@ -104,20 +98,19 @@ function requireSignInWhenExposed(config: ServerConfig): void {
       host = new URL(value).hostname;
     } catch {}
     if (!host) throw new Error(`Invalid ${setting}: not a URL`);
-    if (!LOOPBACK_HOST.test(host)) throw new Error(`${setting} names "${host}", which is not a loopback host (localhost, 127.0.0.0/8, ::1). Over HTTP, a server reachable from other hosts needs sign-in: use --auth=dcr.`);
+    if (!LOOPBACK_HOST.test(host)) throw new Error(`${setting} names "${host}", which is not a loopback host (localhost, 127.0.0.0/8, ::1). Over HTTP, a server reachable from other hosts needs sign-in: use --auth=authorization-server.`);
   }
 }
 
 export async function createDefaultRuntime(config: ServerConfig, overrides?: RuntimeOverrides): Promise<CommonRuntime> {
-  if (config.auth === 'dcr' && config.transport.type !== 'http') throw new Error('DCR mode requires an HTTP transport');
+  if (config.auth === 'authorization-server' && config.transport.type !== 'http') throw new Error('authorization-server mode requires an HTTP transport');
   requireSignInWhenExposed(config);
 
   const logger = createLogger(config);
   validateStorageConfig(config, logger);
   const tokenStore = await createTokenStore(config.baseDir, logger);
   const baseUrl = config.baseUrl ?? (config.transport.type === 'http' && config.transport.port ? `http://localhost:${config.transport.port}` : undefined);
-  const dcrStore = await createDcrStore(config.baseDir, config.auth === 'dcr', logger, config.dcrConfig?.storeUri);
-  const oauthAdapters = await createOAuthAdapters(config, { logger, tokenStore, dcrStore }, baseUrl);
+  const oauthAdapters = await createOAuthAdapters(config, { logger, tokenStore }, baseUrl);
   const deps: RuntimeDeps = { config, logger, tokenStore, oauthAdapters, baseUrl };
   const createDomainModules =
     overrides?.createDomainModules ??
@@ -126,7 +119,11 @@ export async function createDefaultRuntime(config: ServerConfig, overrides?: Run
       resources: Object.values(mcp.resourceFactories).map((factory) => factory()),
       prompts: Object.values(mcp.promptFactories).map((factory) => factory()),
     }));
-  const middlewareFactories = overrides?.middlewareFactories ?? [() => createAuthLayer(oauthAdapters.middleware), () => createLoggingLayer(logger), ...(config.auth === 'dcr' ? [] : [() => createStorageLayer({ resourceStoreUri: config.resourceStoreUri, baseUrl: config.baseUrl, transport: config.transport })])];
+  const middlewareFactories = overrides?.middlewareFactories ?? [
+    () => createAuthLayer(oauthAdapters.middleware),
+    () => createLoggingLayer(logger),
+    ...(config.auth === 'authorization-server' ? [] : [() => createStorageLayer({ resourceStoreUri: config.resourceStoreUri, baseUrl: config.baseUrl, transport: config.transport })]),
+  ];
 
   return {
     deps,

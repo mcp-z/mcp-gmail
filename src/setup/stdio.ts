@@ -11,8 +11,8 @@ export async function createStdioServer(config: ServerConfig, overrides?: Runtim
 
   const tools = [...composed.tools, ...runtime.deps.oauthAdapters.accountTools];
   const filteredTools =
-    config.auth === 'dcr'
-      ? tools.filter((tool) => tool.name !== 'messages-export-csv') // No file storage in DCR (public cloud responsibility)
+    config.auth === 'authorization-server'
+      ? tools.filter((tool) => tool.name !== 'messages-export-csv') // No file storage in authorization-server mode (public cloud responsibility)
       : tools;
   const prompts = [...composed.prompts, ...runtime.deps.oauthAdapters.accountPrompts];
 

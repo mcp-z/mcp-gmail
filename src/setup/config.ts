@@ -5,7 +5,6 @@ import { Module } from 'module';
 import { homedir } from 'os';
 import * as path from 'path';
 import { parseArgs } from 'util';
-import { GOOGLE_SCOPE } from '../constants.ts';
 import type { ServerConfig } from '../types.ts';
 import { readPkg } from './version-help.ts';
 
@@ -23,28 +22,26 @@ const _require = typeof require !== 'undefined' && require !== global.require ? 
  *
  * CLI Arguments (all optional):
  * - --auth=<mode>          Authentication mode (default: loopback-oauth)
- *                          Modes: loopback-oauth, service-account, dcr
+ *                          Modes: loopback-oauth, service-account, authorization-server
  * - --headless             Disable browser auto-open, return auth URL instead
- * - --redirect-uri=<uri>   OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr.
- * - --dcr-store-uri=<uri>  DCR client storage URI (default: .mcp-z/dcr.json)
+ * - --redirect-uri=<uri>   OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=authorization-server.
  * - --port=<port>          Enable HTTP transport on specified port
  * - --stdio                Enable stdio transport (default if no port)
  * - --log-level=<level>    Logging level (default: info)
  * - --resource-store-uri=<uri>    Resource store URI for CSV file storage (default: .mcp-z/mcp-gmail/files beside the nearest .mcp.json, else ~/.mcp-z/mcp-gmail/files)
- * - --base-url=<url>       Base URL for HTTP file serving (optional). Over HTTP a non-loopback address needs --auth=dcr.
+ * - --base-url=<url>       Base URL for HTTP file serving (optional). Over HTTP a non-loopback address needs --auth=authorization-server.
  *
  * Environment Variables:
- * - GOOGLE_CLIENT_ID       OAuth client ID (REQUIRED)
+ * - GOOGLE_CLIENT_ID       OAuth client ID (REQUIRED for loopback-oauth / service-account)
  * - GOOGLE_CLIENT_SECRET   OAuth client secret (optional)
  * - AUTH_MODE              Default authentication mode (optional)
  * - HEADLESS               Disable browser auto-open (optional)
- * - DCR_STORE_URI          DCR storage URI (optional, same as --dcr-store-uri)
  * - TOKEN_STORE_URI        Token storage URI (optional)
  * - PORT                   Default HTTP port (optional)
  * - LOG_LEVEL              Default logging level (optional)
  * - RESOURCE_STORE_URI            Resource store URI (optional, file://)
- * - REDIRECT_URI           Default OAuth redirect URI (optional, same as --redirect-uri). Over HTTP a non-loopback address needs --auth=dcr.
- * - BASE_URL               Default base URL for file serving (optional). Over HTTP a non-loopback address needs --auth=dcr.
+ * - REDIRECT_URI           Default OAuth redirect URI (optional, same as --redirect-uri). Over HTTP a non-loopback address needs --auth=authorization-server.
+ * - BASE_URL               Default base URL for file serving (optional). Over HTTP a non-loopback address needs --auth=authorization-server.
  *
  * OAuth Scopes (from constants.ts):
  * openid https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email https://mail.google.com/
@@ -54,12 +51,7 @@ export function parseConfig(args: string[], env: Record<string, string | undefin
   const mcpServer = _require('@mcp-z/server') as typeof McpServer;
 
   const transportConfig = mcpServer.parseConfig(args, env);
-  const oauthConfig = oauthGoogle.parseConfig(args, env);
-
-  if (oauthConfig.auth === 'dcr') rejectExternalDcr(args, env);
-
-  // Parse DCR configuration if DCR mode is enabled
-  const dcrConfig = oauthConfig.auth === 'dcr' ? oauthGoogle.parseDcrConfig(args, env, GOOGLE_SCOPE) : undefined;
+  const oauthConfig = oauthGoogle.parseConfig(args, env, { type: transportConfig.transport.type, port: transportConfig.transport.port });
 
   // Parse application-level config (LOG_LEVEL, RESOURCE_STORE_URI, BASE_URL)
   const { values } = parseArgs({
@@ -104,7 +96,6 @@ export function parseConfig(args: string[], env: Record<string, string | undefin
     resourceStoreUri,
   };
   if (baseUrl) result.baseUrl = baseUrl;
-  if (dcrConfig !== undefined) result.dcrConfig = dcrConfig;
   return result;
 }
 
@@ -131,16 +122,6 @@ export function createConfig(): ServerConfig {
   } catch (error) {
     throw new Error(`${(error as Error).message}\n${mcpServer.formatServerEnvSearch(envResult)}`);
   }
-}
-
-// With --auth=dcr the server always runs its own sign-in endpoints; the external-mode settings never had an effect, so they are refused rather than ignored there. Other auth modes never read them.
-function rejectExternalDcr(args: string[], env: Record<string, string | undefined>): void {
-  const { values } = parseArgs({ args, options: { 'dcr-mode': { type: 'string' }, 'dcr-verify-url': { type: 'string' } }, strict: false, allowPositionals: true });
-  const mode = (typeof values['dcr-mode'] === 'string' ? values['dcr-mode'] : undefined) || env.DCR_MODE;
-  if (mode === 'external') throw new Error('external DCR mode is not supported: the server runs its own sign-in endpoints (use --dcr-mode=self-hosted or leave it unset)');
-  if (mode && mode !== 'self-hosted') throw new Error(`Invalid DCR mode "${mode}": only self-hosted is supported`);
-  const verifyUrl = typeof values['dcr-verify-url'] === 'string' ? values['dcr-verify-url'] : env.DCR_VERIFY_URL;
-  if (verifyUrl) throw new Error('--dcr-verify-url / DCR_VERIFY_URL is not supported: the server runs its own sign-in endpoints and verifies tokens itself');
 }
 
 function normalizeResourceStoreUri(resourceStoreUri: string): string {

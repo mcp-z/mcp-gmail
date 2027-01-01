@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { DEFAULT_PAGE_SIZE } from '../../constants.ts';
 import { extractBodyFromPayload } from '../../email/parsing/html-processing.ts';
 import { executeQuery as executeGmailQuery } from '../../email/querying/execute-query.ts';
+import { DEFAULT_FOLDER, FolderSchema, ResultFolderSchema, resolveFolder } from '../../labels/mail-folder.ts';
 import { googleAuth } from '../../lib/google-auth.ts';
 import { GmailQueryParameterSchema, parseGmailQueryParameter } from '../../schemas/gmail-query-schema.ts';
 import type { StorageExtra } from '../../types.ts';
@@ -41,6 +42,7 @@ interface CsvRow {
 }
 
 const inputSchema = z.object({
+  folder: FolderSchema,
   query: GmailQueryParameterSchema.optional().describe('Structured query object or JSON string for filtering messages. Use query-syntax prompt for reference and rawGmailQuery for Gmail syntax.'),
   maxItems: z.number().int().positive().max(MAX_EXPORT_ITEMS).default(DEFAULT_MAX_ITEMS).describe(`Maximum messages to export (default: ${DEFAULT_MAX_ITEMS}, max: ${MAX_EXPORT_ITEMS})`),
   filename: z.string().trim().min(1).default('gmail-messages.csv').describe('Output filename (default: gmail-messages.csv)'),
@@ -50,6 +52,7 @@ const inputSchema = z.object({
 
 const successBranchSchema = z.object({
   type: z.literal('success'),
+  folder: ResultFolderSchema,
   uri: z.string().describe('File URI (file:// or http://)'),
   filename: z.string().describe('Stored filename'),
   rowCount: z.number().describe('Number of messages exported'),
@@ -59,7 +62,7 @@ const successBranchSchema = z.object({
 const outputSchema = z.discriminatedUnion('type', [successBranchSchema, AuthRequiredBranchSchema]);
 
 const config = {
-  description: 'Export Gmail messages to CSV with streaming pagination. Returns file URI. Use query-syntax prompt for query reference.',
+  description: 'Export Gmail messages to CSV with streaming pagination. Exports only the inbox unless folder is set. Returns file URI. Use query-syntax prompt for query reference.',
   inputSchema: inputSchema,
   outputSchema: z.object({
     result: outputSchema,
@@ -77,10 +80,11 @@ export type Output = z.infer<typeof outputSchema>;
  * - Write CSV header immediately
  * - Append rows as batches arrive
  * - Delete partial file on error
- * - NO RETRIES (fail fast on error)
+ * - Wait when Gmail's per-minute quota is used up; any other error fails the whole export
  */
-async function handler({ query, maxItems, filename, contentType, excludeThreadHistory }: Input, extra: EnrichedExtra & StorageExtra) {
+async function handler({ folder = DEFAULT_FOLDER, query, maxItems, filename, contentType, excludeThreadHistory }: Input, extra: EnrichedExtra & StorageExtra) {
   const logger = extra.logger;
+  const signal = extra.mcpReq?.signal;
   const { storageContext } = extra;
   const { transport, resourceStoreUri, baseUrl } = storageContext;
 
@@ -98,6 +102,7 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
     const parsedQuery = parseGmailQueryParameter(query);
 
     logger.info('gmail.messages.export-csv called', {
+      folder,
       query: parsedQuery,
       maxItems,
       filename,
@@ -114,8 +119,10 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
     const headerLine = stringify([csvHeaders], { header: false, quoted: true, quote: '"', escape: '"' });
     await handle.appendFile(headerLine, 'utf-8');
 
+    const mailFolder = await resolveFolder(gmail, folder, { logger, signal });
+
     // Internal pagination loop - append to CSV with each batch
-    // NO RETRIES: If any error occurs, fail the whole operation and clean up
+    // If any error occurs, fail the whole operation and clean up
     let totalRows = 0;
     let nextPageToken: string | undefined;
     const started = Date.now();
@@ -132,6 +139,8 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
         {
           client: gmail,
           logger,
+          folder: mailFolder,
+          signal,
           pageSize,
           ...(nextPageToken !== undefined && { pageToken: nextPageToken }),
           includeBody: true, // Always include body for CSV export
@@ -197,8 +206,8 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
         hasMore: Boolean(nextPageToken),
       });
 
-      // Exit if no more results or reached maxItems
-      if (!nextPageToken || exec.items.length === 0) {
+      // A page can be empty while more pages follow, so only a missing token ends the export
+      if (!nextPageToken) {
         break;
       }
     }
@@ -227,6 +236,7 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
 
     const result: Output = {
       type: 'success' as const,
+      folder: mailFolder.name,
       uri,
       filename: storedName,
       rowCount: totalRows,
@@ -255,6 +265,8 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
     } catch (_cleanupError) {
       logger.debug('Could not clean up CSV file (may not exist)', { path: fullPath });
     }
+
+    if (error instanceof ProtocolError) throw error;
 
     const message = error instanceof Error ? error.message : String(error);
     logger.error('gmail.messages.export-csv error', { error: message });

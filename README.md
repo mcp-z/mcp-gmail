@@ -187,6 +187,12 @@ npx -y @mcp-z/cli call-tool gmail message-search '{"query":{"rawGmailQuery":"fro
 npx -y @mcp-z/cli call-tool gmail message-archive '{"ids":["MESSAGE_ID"]}'
 ```
 
+`message-search` and `messages-export-csv` read only the inbox unless you set `folder` to `sent`, `drafts`, `spam`, `trash`, `all` (the whole mailbox except spam and trash) or the name of a label:
+
+```bash
+npx -y @mcp-z/cli call-tool gmail message-search '{"folder":"sent","query":{"to":"alice@example.com"}}'
+```
+
 ## Tools
 
 1. categories-list

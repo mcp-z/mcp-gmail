@@ -1,6 +1,8 @@
 /** Gmail pagination helpers for single-page operations. */
 
 import type { gmail_v1 } from '@googleapis/gmail';
+import type { MailFolder } from '../../labels/mail-folder.ts';
+import { quotaRetryOptions } from '../../lib/quota-retry.ts';
 import type { Logger } from '../../types.ts';
 
 export interface SinglePageResult {
@@ -15,13 +17,15 @@ export interface FetchMessagesPageParams {
   readonly gmailQ: string;
   readonly pageSize?: number;
   readonly pageToken: string | undefined;
+  readonly folder?: MailFolder;
+  readonly signal?: AbortSignal | undefined;
   readonly body?: boolean;
   readonly logger: Logger;
   readonly metadataHeaders?: readonly string[];
 }
 
 export async function fetchMessagesPage(gmail: gmail_v1.Gmail, params: FetchMessagesPageParams): Promise<SinglePageResult> {
-  const { gmailQ, pageSize = 50, pageToken, body = false, logger, metadataHeaders } = params;
+  const { gmailQ, pageSize = 50, pageToken, folder, signal, body = false, logger, metadataHeaders } = params;
 
   // Secure resource bounds checking - prevent security bypasses
   const maxPageSize = 500; // Gmail API maximum - enforced for security
@@ -44,15 +48,13 @@ export async function fetchMessagesPage(gmail: gmail_v1.Gmail, params: FetchMess
       userId: 'me',
       q: gmailQ,
       maxResults: safePageSize,
+      ...(folder?.labelIds && { labelIds: folder.labelIds }),
+      ...(folder?.includeSpamTrash && { includeSpamTrash: true }),
+      ...(pageToken && pageToken.trim().length > 0 && { pageToken }),
     };
-    const listResponse = pageToken && pageToken.trim().length > 0 ? await gmail.users.messages.list({ ...listParams, pageToken }) : await gmail.users.messages.list(listParams);
+    const listResponse = await gmail.users.messages.list(listParams, quotaRetryOptions({ logger, signal }));
     const response = listResponse.data;
     const messages = response.messages || [];
-
-    if (messages.length === 0) {
-      if (logger) logger.info('No messages found on page');
-      return { messages: [], nextPageToken: undefined };
-    }
 
     const items = messages.map((m: gmail_v1.Schema$Message) => m.id).filter(Boolean) as string[];
     if (items.length === 0) {
@@ -64,6 +66,7 @@ export async function fetchMessagesPage(gmail: gmail_v1.Gmail, params: FetchMess
       items,
       concurrency: 5,
       body,
+      signal,
       ...(logger && { logger }),
       ...(metadataHeaders && { metadataHeaders }),
     };
@@ -100,13 +103,14 @@ export async function fetchMessagesPage(gmail: gmail_v1.Gmail, params: FetchMess
 export interface FetchMessagesConcurrentlyParams {
   readonly items: readonly string[];
   readonly concurrency?: number;
+  readonly signal?: AbortSignal | undefined;
   readonly body?: boolean;
   readonly logger: Logger;
   readonly metadataHeaders?: readonly string[];
 }
 
 export async function fetchMessagesConcurrently(gmail: gmail_v1.Gmail, params: FetchMessagesConcurrentlyParams): Promise<gmail_v1.Schema$Message[]> {
-  const { items, concurrency = 2, body = false, logger, metadataHeaders } = params;
+  const { items, concurrency = 2, signal, body = false, logger, metadataHeaders } = params;
 
   // Secure resource bounds checking for concurrent operations
   const maxConcurrency = 10; // Conservative limit to prevent rate limiting and resource exhaustion
@@ -153,20 +157,15 @@ export async function fetchMessagesConcurrently(gmail: gmail_v1.Gmail, params: F
   for (const batch of batches) {
     const batchPromises = batch.map(async (params, batchIndex) => {
       try {
-        const messageResponse = await gmail.users.messages.get(params);
+        const messageResponse = await gmail.users.messages.get(params, quotaRetryOptions({ logger, signal }));
         const globalIndex = processedCount + batchIndex;
         results[globalIndex] = messageResponse.data;
         return messageResponse.data;
       } catch (error) {
-        // Log individual message fetch failures but continue processing
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        if (logger)
-          logger.info('Gmail pagination: individual message fetch failed, continuing', {
-            error: errorMessage,
-            messageId: params.id,
-            globalIndex: processedCount + batchIndex,
-          });
-        return null; // Mark as failed but continue
+        // Deleted after it was listed: there is nothing to return. Every other failure would leave a message out, so it is raised.
+        if ((error as { response?: { status?: number } } | null)?.response?.status !== 404) throw error;
+        if (logger) logger.info('Gmail pagination: message no longer exists', { messageId: params.id });
+        return null;
       }
     });
 
@@ -179,6 +178,6 @@ export async function fetchMessagesConcurrently(gmail: gmail_v1.Gmail, params: F
     }
   }
 
-  // Filter out any null results from failed individual fetches
+  // Leave out messages that no longer exist
   return results.filter((result) => result !== null && result !== undefined);
 }

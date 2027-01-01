@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.9.0] - 2027-01-01
+
+### Added
+
+- `message-search` and `messages-export-csv` have a `folder` option: `inbox`, `sent`, `drafts`, `spam`, `trash`, `all` (the whole mailbox except spam and trash), or the name of a label. The result names the folder that was read.
+
+### Changed
+
+- Both tools read only the inbox unless `folder` is set. Before, they read the whole mailbox.
+
+### Fixed
+
+- A large export or search could leave messages out and still report success when Gmail's per-minute quota was used up. The tools now wait and go on, up to two and a half minutes for one request, and fail if a message still cannot be read.
+- An export stopped early when Gmail returned an empty page with more pages after it.
+- Cancelling a search or an export stops its requests to Gmail.
+
 ## [2.8.2] - 2027-01-01
 
 ### Security

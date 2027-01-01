@@ -7,7 +7,7 @@ import { z } from 'zod';
  * Includes Gmail-specific features:
  * - fuzzyPhrase: Approximate phrase matching (Gmail's quoted string behavior with relevance ranking)
  * - categories: Gmail system categories (primary, social, promotions, updates, forums)
- * - label: User-created Gmail labels (case-sensitive, discovered via gmail-labels-list)
+ * - label: User-created Gmail labels (case-sensitive, discovered via labels-list)
  * - rawGmailQuery: Escape hatch for advanced Gmail query syntax
  *
  * Plus all base fields from baseEmailQueryFields:
@@ -56,7 +56,7 @@ export const GmailQuerySchema = z.lazy(() =>
       label: z
         .union([z.string().min(1), FieldOperatorSchema])
         .optional()
-        .describe('Filter by user-created labels (case-sensitive). Use gmail-labels-list to see available labels'),
+        .describe('Keep only messages that also have this user-created label (case-sensitive), within the chosen folder. For everything with a label, set the folder option to the label name instead. Use labels-list to see available labels'),
 
       // Raw Gmail query string - escape hatch for advanced syntax
       rawGmailQuery: z.string().min(1).optional().describe('Raw Gmail query syntax for advanced use cases. Bypasses schema validation - use sparingly.'),

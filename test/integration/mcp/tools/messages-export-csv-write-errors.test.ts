@@ -18,7 +18,7 @@ describe('messages-export-csv failures', () => {
   const base = path.resolve('.tmp', `export-failures-${process.pid}`);
   const store = path.join(base, 'store');
   const storageContext = { resourceStoreUri: pathToFileURL(store).href, baseUrl: 'http://127.0.0.1:3000', transport: { type: 'http', port: 3000 } } as const;
-  const input = (filename: string): Input => ({ query: {}, maxItems: 1, filename, contentType: 'text', excludeThreadHistory: false });
+  const input = (filename: string): Input => ({ folder: 'all', query: {}, maxItems: 1, filename, contentType: 'text', excludeThreadHistory: false });
 
   beforeEach(() => {
     safeRmSync(store, { recursive: true, force: true });

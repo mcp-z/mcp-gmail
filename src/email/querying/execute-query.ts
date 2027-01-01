@@ -1,6 +1,7 @@
 import type { gmail_v1 } from '@googleapis/gmail';
 import type { ExecutionResult } from '@mcp-z/email';
 import { MAX_PAGE_SIZE } from '../../constants.ts';
+import type { MailFolder } from '../../labels/mail-folder.ts';
 import type { GmailQuery as QueryNode } from '../../schemas/gmail-query-schema.ts';
 import type { Logger } from '../../types.ts';
 import { searchMessages } from './search-execution.ts';
@@ -11,15 +12,17 @@ export interface ExecuteQueryOptions {
   pageSize?: number;
   pageToken?: string;
   includeBody?: boolean;
+  /** Without it, the whole mailbox except spam and trash. */
+  folder?: MailFolder;
+  signal?: AbortSignal | undefined;
 }
 
 /**
- * Execute a Gmail query with direct, single-attempt execution.
- * No planning, no fallbacks, no retries.
- * Provider errors are returned directly to the caller for actionable feedback.
+ * Execute one page of a Gmail query.
+ * Waits when Gmail's per-minute quota is used up; any other provider error goes directly to the caller.
  */
 export async function executeQuery<T>(query: QueryNode | undefined, options: ExecuteQueryOptions, transform: (item: unknown) => T): Promise<ExecutionResult<T>> {
-  const { client, logger, pageSize, pageToken, includeBody } = options;
+  const { client, logger, pageSize, pageToken, includeBody, folder, signal } = options;
 
   // Validate pagination parameters
   if (pageSize !== undefined && (pageSize < 1 || pageSize > MAX_PAGE_SIZE)) {
@@ -30,7 +33,6 @@ export async function executeQuery<T>(query: QueryNode | undefined, options: Exe
     logger.info('Empty pageToken provided, ignoring');
   }
 
-  // Single execution - direct query to Gmail API
   logger.info('executeQuery: executing direct Gmail query');
 
   try {
@@ -39,6 +41,8 @@ export async function executeQuery<T>(query: QueryNode | undefined, options: Exe
       pageSize: pageSize ?? 50,
       pageToken: pageToken && pageToken.trim().length > 0 ? pageToken : undefined,
       includeBody: includeBody ?? false,
+      ...(folder && { folder }),
+      signal,
       logger,
     });
 

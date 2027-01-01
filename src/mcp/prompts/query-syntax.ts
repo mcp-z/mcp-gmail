@@ -14,6 +14,14 @@ export default function createPrompt() {
             type: 'text' as const,
             text: `# Gmail Query Syntax Reference
 
+## Folder
+\`folder\` is a separate option of message-search and messages-export-csv, next to \`query\`. The default is \`inbox\`: without it, only inbox messages are returned.
+- \`inbox\`, \`sent\`, \`drafts\`, \`spam\`, \`trash\`
+- \`all\`: the whole mailbox except spam and trash
+- The name of a Gmail label: everything with that label
+
+The query filters within the folder, so \`in:sent\` in rawGmailQuery also needs \`"folder": "sent"\`.
+
 ## Logical Operators
 - \`$and\`: Array of conditions that ALL must match
 - \`$or\`: Array of conditions where ANY must match
@@ -39,7 +47,7 @@ export default function createPrompt() {
 
 ## Gmail-Specific
 - \`categories\`: primary, social, promotions, updates, forums
-- \`label\`: User labels (case-sensitive, use gmail-labels-list to discover)
+- \`label\`: User labels (case-sensitive, use labels-list to discover), within the folder
 - \`rawGmailQuery\`: Escape hatch for advanced Gmail syntax
 
 ## Field Operators (for multi-value fields)

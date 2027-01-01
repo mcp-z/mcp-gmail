@@ -13,10 +13,12 @@ import { z } from 'zod';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../constants.ts';
 import { extractBodyFromPayload } from '../../email/parsing/html-processing.ts';
 import { executeQuery as executeGmailQuery } from '../../email/querying/execute-query.ts';
+import { DEFAULT_FOLDER, FolderSchema, ResultFolderSchema, resolveFolder } from '../../labels/mail-folder.ts';
 import { googleAuth } from '../../lib/google-auth.ts';
 import { GmailQueryParameterSchema, parseGmailQueryParameter } from '../../schemas/gmail-query-schema.ts';
 
 const inputSchema = z.object({
+  folder: FolderSchema,
   query: GmailQueryParameterSchema.optional().describe('Structured query object or JSON string for filtering messages. Use query-syntax prompt for reference and rawGmailQuery for Gmail syntax.'),
   fields: createFieldsSchema({
     availableFields: EMAIL_FIELDS,
@@ -34,6 +36,7 @@ const inputSchema = z.object({
 const successObjectsBranchSchema = z.object({
   type: z.literal('success'),
   shape: z.literal('objects'),
+  folder: ResultFolderSchema,
   items: z.array(EmailDetailSchema).describe('Matching email messages'),
   nextPageToken: z.string().optional().describe('Token for fetching next page of results'),
 });
@@ -41,6 +44,7 @@ const successObjectsBranchSchema = z.object({
 const successArraysBranchSchema = z.object({
   type: z.literal('success'),
   shape: z.literal('arrays'),
+  folder: ResultFolderSchema,
   columns: z.array(z.string()).describe('Column names in canonical order'),
   rows: z.array(z.array(z.unknown())).describe('Row data matching column order'),
   nextPageToken: z.string().optional().describe('Token for fetching next page of results'),
@@ -51,7 +55,7 @@ const successArraysBranchSchema = z.object({
 const outputSchema = z.union([successObjectsBranchSchema, successArraysBranchSchema, AuthRequiredBranchSchema]);
 
 const config = {
-  description: 'Search Gmail messages using structured query objects with flexible field selection.',
+  description: 'Search Gmail messages using structured query objects with flexible field selection. Searches only the inbox unless folder is set.',
   inputSchema: inputSchema,
   outputSchema: z.object({
     result: outputSchema,
@@ -61,8 +65,9 @@ const config = {
 export type Input = z.infer<typeof inputSchema>;
 export type Output = z.infer<typeof outputSchema>;
 
-async function handler({ query, pageSize = DEFAULT_PAGE_SIZE, pageToken, fields, shape = 'arrays', contentType = 'text', excludeThreadHistory = false }: Input, extra: EnrichedExtra) {
+async function handler({ folder = DEFAULT_FOLDER, query, pageSize = DEFAULT_PAGE_SIZE, pageToken, fields, shape = 'arrays', contentType = 'text', excludeThreadHistory = false }: Input, extra: EnrichedExtra) {
   const logger = extra.logger;
+  const signal = extra.mcpReq?.signal;
 
   try {
     const parsedQuery = parseGmailQueryParameter(query);
@@ -70,6 +75,7 @@ async function handler({ query, pageSize = DEFAULT_PAGE_SIZE, pageToken, fields,
     const includeBody = requestedFields === 'all' || requestedFields.has('body');
 
     logger.info('gmail.message.search called', {
+      folder,
       query: parsedQuery,
       pageSize,
       pageToken: pageToken ? '[provided]' : undefined,
@@ -79,6 +85,7 @@ async function handler({ query, pageSize = DEFAULT_PAGE_SIZE, pageToken, fields,
     });
 
     const gmail = gmailApi({ version: 'v1', auth: googleAuth(extra.authContext.auth) });
+    const mailFolder = await resolveFolder(gmail, folder, { logger, signal });
 
     const started = Date.now();
 
@@ -87,6 +94,8 @@ async function handler({ query, pageSize = DEFAULT_PAGE_SIZE, pageToken, fields,
       {
         client: gmail,
         logger,
+        folder: mailFolder,
+        signal,
         pageSize,
         ...(pageToken !== undefined && { pageToken }),
         includeBody,
@@ -145,12 +154,14 @@ async function handler({ query, pageSize = DEFAULT_PAGE_SIZE, pageToken, fields,
         ? {
             type: 'success' as const,
             shape: 'arrays' as const,
+            folder: mailFolder.name,
             ...toColumnarFormat(filteredItems, requestedFields, EMAIL_FIELDS),
             ...(metadataObj?.nextPageToken && { nextPageToken: metadataObj.nextPageToken }),
           }
         : {
             type: 'success' as const,
             shape: 'objects' as const,
+            folder: mailFolder.name,
             items: filteredItems,
             ...(metadataObj?.nextPageToken && { nextPageToken: metadataObj.nextPageToken }),
           };
@@ -165,6 +176,8 @@ async function handler({ query, pageSize = DEFAULT_PAGE_SIZE, pageToken, fields,
       structuredContent: { result },
     };
   } catch (error) {
+    if (error instanceof ProtocolError) throw error;
+
     const message = error instanceof Error ? error.message : String(error);
     logger.error('gmail.message.search error', { error: message });
 

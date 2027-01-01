@@ -57,7 +57,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
   });
   describe('basic functionality', () => {
     it('returns structured response for simple query', async () => {
-      const result = await handler({ query: { from: 'me' }, pageSize: 1, fields: 'id', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
+      const result = await handler({ folder: 'all', query: { from: 'me' }, pageSize: 1, fields: 'id', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
 
       assert.ok(result.structuredContent && result.structuredContent, 'structuredContent.result present');
 
@@ -96,6 +96,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
     async function assertFound(query: Input['query']) {
       const result = await handler(
         {
+          folder: 'all',
           query,
           pageSize: 5,
           fields: 'id,subject',
@@ -137,6 +138,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       // Get first page to start workflow
       const firstPageResult = await handler(
         {
+          folder: 'all',
           query: { from: 'me' },
           pageSize: 5,
           shape: 'objects',
@@ -155,6 +157,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         // Use pageToken for second page
         const secondPageResult = await handler(
           {
+            folder: 'all',
             query: { from: 'me' },
             pageSize: 5,
             pageToken: firstBranch.nextPageToken,
@@ -195,6 +198,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         while (currentToken && pageCount < maxPages) {
           const pageResult = await handler(
             {
+              folder: 'all',
               query: { from: 'me' },
               pageSize: 5,
               pageToken: currentToken,
@@ -223,6 +227,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
 
       const emptyResult = await handler(
         {
+          folder: 'all',
           query: { from: uniqueEmail },
           pageSize: 10,
           shape: 'objects',
@@ -240,6 +245,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       // Test single page with all results
       const singlePageResult = await handler(
         {
+          folder: 'all',
           query: { from: 'me', date: { $gte: '2025-09-22' } }, // Very recent query likely to return small result set
           pageSize: 10,
           shape: 'objects',
@@ -266,6 +272,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       try {
         await handler(
           {
+            folder: 'all',
             query: { from: 'me' },
             pageSize: 5,
             pageToken: 'invalid-malformed-token-123',
@@ -295,6 +302,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
           try {
             await handler(
               {
+                folder: 'all',
                 query: { from: 'me' },
                 pageSize: testCase.pageSize,
                 shape: 'objects',
@@ -311,6 +319,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
           // Valid page sizes should succeed
           const result = await handler(
             {
+              folder: 'all',
               query: { from: 'me' },
               pageSize: testCase.pageSize,
               shape: 'objects',
@@ -339,6 +348,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       // Test quotes and special characters in subject field
       const specialCharsResult = await handler(
         {
+          folder: 'all',
           query: { subject: 'test & special "chars" here' },
           pageSize: 5,
           shape: 'objects',
@@ -355,6 +365,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       // Test parentheses and symbols in from field
       const symbolsResult = await handler(
         {
+          folder: 'all',
           query: { from: 'user (name)' },
           pageSize: 5,
           shape: 'objects',
@@ -371,6 +382,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       // Test complex query with multiple fields containing special characters
       const complexResult = await handler(
         {
+          folder: 'all',
           query: {
             $and: [{ subject: 'invoice #1234' }, { from: 'accounting@company.com' }],
           },
@@ -415,7 +427,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         await waitForSearch(gmail, rawQuery, { expectedId: sentId });
 
         // Now verify the tool handler with fuzzyPhrase finds it
-        const res = await handler({ query: { fuzzyPhrase: phrase }, pageSize: 10, fields: 'id,subject', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
+        const res = await handler({ folder: 'all', query: { fuzzyPhrase: phrase }, pageSize: 10, fields: 'id,subject', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
         const branch = (res?.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
         assertObjectsShape(branch, 'fuzzy phrase query result');
         const items = branch.items;
@@ -428,6 +440,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         // Test pagination with fuzzy phrase queries
         const quotedResult = await handler(
           {
+            folder: 'all',
             query: { fuzzyPhrase: 'important meeting' },
             pageSize: 5,
             shape: 'objects',
@@ -445,6 +458,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         if (quotedBranch.nextPageToken) {
           const secondPage = await handler(
             {
+              folder: 'all',
               query: { fuzzyPhrase: 'important meeting' },
               pageSize: 5,
               pageToken: quotedBranch.nextPageToken,
@@ -472,7 +486,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       const query = { from: 'me' };
 
       // Test minimal fields (id only - always included automatically)
-      const minimalFields = await handler({ query, pageSize: 5, fields: 'subject', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
+      const minimalFields = await handler({ folder: 'all', query, pageSize: 5, fields: 'subject', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
       const minimalBranch = (minimalFields.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
 
       assertObjectsShape(minimalBranch, 'minimal fields result');
@@ -488,7 +502,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       }
 
       // Test multiple fields
-      const multipleFields = await handler({ query, pageSize: 5, fields: 'id,subject,from,date', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
+      const multipleFields = await handler({ folder: 'all', query, pageSize: 5, fields: 'id,subject,from,date', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
       const multipleBranch = (multipleFields.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
 
       assertObjectsShape(multipleBranch, 'multiple fields result');
@@ -505,7 +519,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
 
       // Test with empty results
       const emptyEmail = `nonexistent-email-${Date.now()}@invalid.domain`;
-      const emptyResult = await handler({ query: { from: emptyEmail }, pageSize: 5, fields: 'id,subject', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
+      const emptyResult = await handler({ folder: 'all', query: { from: emptyEmail }, pageSize: 5, fields: 'id,subject', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
 
       const emptyBranch = (emptyResult.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
 
@@ -515,7 +529,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
     });
 
     it('fields parameter works correctly with pagination', async () => {
-      const firstPage = await handler({ query: { from: 'me' }, pageSize: 3, fields: 'id,subject,from', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
+      const firstPage = await handler({ folder: 'all', query: { from: 'me' }, pageSize: 3, fields: 'id,subject,from', shape: 'objects', contentType: 'text', excludeThreadHistory: false }, createExtra());
       const firstBranch = (firstPage.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
 
       assertObjectsShape(firstBranch, 'fields pagination first page');
@@ -524,6 +538,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
 
         const secondPage = await handler(
           {
+            folder: 'all',
             query: { from: 'me' },
             pageSize: 3,
             pageToken: firstBranch.nextPageToken,
@@ -557,6 +572,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
     it('email field mapping consistency across pages', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: { from: 'me' },
           pageSize: 5,
           fields: 'id,subject,from,date,snippet',
@@ -596,6 +612,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       // Test without body in fields parameter
       const withoutBody = await handler(
         {
+          folder: 'all',
           query: { from: 'me' },
           pageSize: 2,
           fields: 'id,subject,from',
@@ -618,6 +635,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       // Test with body field included
       const withBody = await handler(
         {
+          folder: 'all',
           query: { from: 'me' },
           pageSize: 2,
           fields: 'id,subject,body',
@@ -644,6 +662,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
       // Get first page
       const firstPage = await handler(
         {
+          folder: 'all',
           query: { from: 'me' },
           pageSize: 3,
           shape: 'objects',
@@ -659,6 +678,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         // Simulate session recovery by using pageToken independently
         const recoveredPage = await handler(
           {
+            folder: 'all',
             query: { from: 'me' },
             pageSize: 3,
             pageToken: firstBranch.nextPageToken,
@@ -720,6 +740,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         // Test search with multiple fields
         const searchWithFields = await handler(
           {
+            folder: 'all',
             query: { subject: testSubject },
             pageSize: 5,
             fields: 'id,subject,from,body',
@@ -746,6 +767,7 @@ describe('gmail-message-search comprehensive pagination tests', () => {
         // Test search with minimal fields
         const searchMinimal = await handler(
           {
+            folder: 'all',
             query: { subject: testSubject },
             pageSize: 5,
             fields: 'id,subject',
@@ -901,6 +923,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('subject field finds messages with keyword ALICE', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: { subject: 'ALICE' },
           pageSize: 10,
           fields: 'id,subject',
@@ -926,6 +949,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('subject field finds messages with keyword Report', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: { subject: 'Report' },
           pageSize: 10,
           fields: 'id,subject',
@@ -951,6 +975,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('body field finds messages with body content', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: { body: 'budget' },
           pageSize: 10,
           fields: 'id,subject',
@@ -978,6 +1003,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('$any operator finds messages with multiple subject keywords', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: { subject: { $any: ['ALICE', 'BOB'] } },
           pageSize: 10,
           fields: 'id,subject',
@@ -1003,6 +1029,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('$all operator finds messages with multiple keywords', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: { subject: { $all: ['ALICE', 'Report'] } },
           pageSize: 10,
           fields: 'id,subject',
@@ -1028,6 +1055,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('$none operator excludes messages with specific keyword', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: {
             $and: [{ subject: { $none: ['CHARLIE'] } }, { subject: { $any: ['Report', 'Invoice', 'Budget'] } }],
           },
@@ -1059,6 +1087,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('$and operator combines multiple conditions', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: {
             $and: [{ subject: 'ALICE' }, { subject: 'Meeting' }],
           },
@@ -1086,6 +1115,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('$or operator finds messages matching any condition', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: {
             $or: [{ subject: 'Invoice' }, { subject: 'Conference' }],
           },
@@ -1113,6 +1143,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('nested logical operators work correctly', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: {
             $and: [
               {
@@ -1147,6 +1178,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('finds work-related messages', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: {
             $or: [{ subject: 'Meeting' }, { subject: 'Report' }, { subject: 'Budget' }],
           },
@@ -1173,6 +1205,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('handles empty query results gracefully', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: {
             $and: [{ subject: 'ThisWillNeverMatch12345' }],
           },
@@ -1199,6 +1232,7 @@ describe('gmail-message-search comprehensive query patterns', () => {
     it('combines subject and body filters', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: {
             $and: [{ subject: 'Budget' }, { body: 'quarter' }],
           },

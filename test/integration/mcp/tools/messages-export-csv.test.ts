@@ -71,6 +71,7 @@ describe('Gmail messages export CSV tool (directory creation)', () => {
     // Export with minimal query (limit to 1 message for speed)
     const result = await handler(
       {
+        folder: 'all',
         query: {},
         maxItems: 1,
         filename: 'test-dir-creation.csv',
@@ -105,6 +106,7 @@ describe('Gmail messages export CSV tool (directory creation)', () => {
     // Export with minimal query
     const result = await handler(
       {
+        folder: 'all',
         query: {},
         maxItems: 1,
         filename: 'test-existing-dir.csv',
@@ -149,6 +151,7 @@ describe('Gmail messages export CSV tool (directory creation)', () => {
     // Export with minimal query
     const result = await nestedHandler(
       {
+        folder: 'all',
         query: {},
         maxItems: 1,
         filename: 'test-nested-dirs.csv',
@@ -185,6 +188,7 @@ describe('Gmail messages export CSV tool (directory creation)', () => {
     // Export with minimal query
     const result = await handler(
       {
+        folder: 'all',
         query: { from: 'noreply' }, // Common sender for testing
         maxItems: 5,
         filename: 'test-csv-content.csv',
@@ -226,6 +230,7 @@ describe('Gmail messages export CSV tool (directory creation)', () => {
     // Export with minimal query
     const result = await handler(
       {
+        folder: 'all',
         query: {},
         maxItems: 1,
         filename: 'test-uri-format.csv',

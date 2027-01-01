@@ -43,7 +43,7 @@ describe('messages-export-csv filename over HTTP', () => {
 
   async function exportAs(filename: string) {
     const storageContext = { resourceStoreUri: pathToFileURL(store).href, baseUrl: `http://127.0.0.1:${port}`, transport: { type: 'http', port } } as const;
-    const result = await handler({ query: {}, maxItems: 1, filename, contentType: 'text', excludeThreadHistory: false }, createExtra(storageContext));
+    const result = await handler({ folder: 'all', query: {}, maxItems: 1, filename, contentType: 'text', excludeThreadHistory: false }, createExtra(storageContext));
     const structured = ((result as unknown as TypedToolResult<Output>)?.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
     assert.strictEqual(structured?.type, 'success', JSON.stringify(structured));
     return structured;

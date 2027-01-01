@@ -1,4 +1,5 @@
 import type { gmail_v1 } from '@googleapis/gmail';
+import type { MailFolder } from '../../labels/mail-folder.ts';
 import type { GmailQuery as QueryNode } from '../../schemas/gmail-query-schema.ts';
 import type { Logger } from '../../types.ts';
 import { type FetchMessagesPageParams, fetchMessagesPage } from './pagination.ts';
@@ -9,6 +10,8 @@ export interface GmailSearchOptions {
   readonly pageSize?: number;
   readonly includeBody?: boolean;
   readonly pageToken: string | undefined; // For pagination support - explicit undefined allowed
+  readonly folder?: MailFolder;
+  readonly signal?: AbortSignal | undefined;
   readonly logger: Logger;
 }
 
@@ -39,7 +42,7 @@ export interface GmailSearchResult {
 }
 
 export async function searchMessages(gmail: gmail_v1.Gmail, opts: GmailSearchOptions): Promise<GmailSearchResult> {
-  const { query, pageSize = 50, includeBody = false, pageToken, logger } = opts;
+  const { query, pageSize = 50, includeBody = false, pageToken, folder, signal, logger } = opts;
   const gmailQ = buildGmailQ(query);
   const metadataHeaders = ['Date', 'Subject', 'From', 'To', 'Cc', 'Bcc'];
   // Always fetch metadata headers - body is additional content, not a replacement for headers
@@ -49,6 +52,8 @@ export async function searchMessages(gmail: gmail_v1.Gmail, opts: GmailSearchOpt
     body: includeBody,
     metadataHeaders,
     pageToken,
+    ...(folder && { folder }),
+    signal,
     logger,
   };
   const result = await fetchMessagesPage(gmail, pageParams);

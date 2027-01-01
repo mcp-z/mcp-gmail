@@ -65,23 +65,29 @@ export function parseConfig(args: string[], env: Record<string, string | undefin
     allowPositionals: true,
   });
 
+  for (const name of ['log-level', 'resource-store-uri'] as const) {
+    const value = values[name];
+    // parseArgs gives true for a last argument without a value, and takes a following option as the value.
+    if (value !== undefined && (typeof value !== 'string' || value.trim() === '' || value.startsWith('--'))) throw new Error(`--${name} is empty or has no value: give it a value (--${name}=<value>) or remove it`);
+  }
+
   const name = SERVER_NAME;
   // Parse repository URL from package.json, stripping git+ prefix and .git suffix
   const rawRepoUrl = typeof pkg.repository === 'object' ? pkg.repository.url : pkg.repository;
   const repositoryUrl = rawRepoUrl?.replace(/^git\+/, '').replace(/\.git$/, '') ?? `https://github.com/mcp-z/${name}`;
   const baseDir = resolveBaseDir();
   const cliLogLevel = typeof values['log-level'] === 'string' ? values['log-level'] : undefined;
-  const envLogLevel = env.LOG_LEVEL;
+  const envLogLevel = env.LOG_LEVEL || undefined;
   const logLevel = cliLogLevel ?? envLogLevel ?? 'info';
 
   // Parse storage configuration
   const cliResourceStoreUri = typeof values['resource-store-uri'] === 'string' ? values['resource-store-uri'] : undefined;
-  const envResourceStoreUri = env.RESOURCE_STORE_URI;
+  const envResourceStoreUri = env.RESOURCE_STORE_URI || undefined;
   const defaultResourceStorePath = path.join(baseDir, name, 'files');
   const resourceStoreUri = normalizeResourceStoreUri(cliResourceStoreUri ?? envResourceStoreUri ?? defaultResourceStorePath);
 
   const cliBaseUrl = typeof values['base-url'] === 'string' ? values['base-url'] : undefined;
-  const envBaseUrl = env.BASE_URL;
+  const envBaseUrl = env.BASE_URL || undefined;
   const baseUrl = cliBaseUrl ?? envBaseUrl;
 
   // Combine configs
@@ -125,6 +131,8 @@ export function createConfig(): ServerConfig {
 }
 
 function normalizeResourceStoreUri(resourceStoreUri: string): string {
+  // An empty path resolves to the current folder, and /files would then serve whatever is in it.
+  if (resourceStoreUri.trim() === '') throw new Error('--resource-store-uri (RESOURCE_STORE_URI) is blank: give it a value or remove it');
   const filePrefix = 'file://';
   if (resourceStoreUri.startsWith(filePrefix)) {
     const rawPath = resourceStoreUri.slice(filePrefix.length);
